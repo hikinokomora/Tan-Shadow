@@ -15,7 +15,7 @@ namespace TanShadow.MotionMatchingLab
 
         [SerializeField, Range(.1f, .9f)] float leftSlashContact = .46f;
         [SerializeField, Range(.1f, .9f)] float rightSlashContact = .40f;
-        enum State { Ground, Attack, Align, Jump, Hang, Stab, Dive, Rise, Gesture }
+        enum State { Ground, Attack, Align, Jump, Hang, Stab, Dive, Rise, Gesture, IdleBridge }
 
         [Serializable]
         public struct Travel
@@ -34,12 +34,14 @@ namespace TanShadow.MotionMatchingLab
         }
 
         const int ClipCount = (int)Clip.PalmUp + 1;
+        const float IdleBridgeDuration = .14f;
         [SerializeField] Animator visual;
         [SerializeField] Transform visualOffset, visualRoot, takeoff;
         [SerializeField] AnimationClip[] clips;
         [SerializeField] bool enableBarAction = true;
         [SerializeField] Transform movementCamera;
         [SerializeField] Travel jump, dive, rise;
+        [SerializeField] GuardianLocomotionData locomotion;
 
         readonly float[] weights = new float[ClipCount];
         readonly float[] startWeights = new float[ClipCount];
@@ -47,12 +49,16 @@ namespace TanShadow.MotionMatchingLab
         readonly AnimationClipPlayable[] playables = new AnimationClipPlayable[ClipCount];
 
         CharacterController capsule;
+        GuardianLabCamera orbitCamera;
         PlayableGraph graph;
         AnimationMixerPlayable mixer;
         Vector3 visualBind, rootBind, spawn, journeyStart, alignFrom, velocity, acceleration;
         Quaternion alignRotation, spawnRotation;
         State state;
-        Clip active;
+        Clip active, queuedAction;
+        GuardianMotionMatcher motionMatcher;
+        Gait motionGait;
+        Vector3 wantedMotionVelocity, actualMotionVelocity;
         bool advanceStride;
         float time, blendTime, blendLength, pace = 1f, alignDuration, verticalSpeed, yawSpeed;
 
@@ -61,7 +67,36 @@ namespace TanShadow.MotionMatchingLab
         public bool InputEnabled { get; set; } = true;
         public Transform Takeoff => takeoff;
         public string Status => state.ToString();
-        public string ClipName => Ready ? clips[(int)active].name : string.Empty;
+        public string ClipName
+        {
+            get
+            {
+                if (!Ready) return string.Empty;
+                string matchedClip = state == State.Ground ? motionMatcher?.ClipName : null;
+                return string.IsNullOrEmpty(matchedClip) ? clips[(int)active].name : matchedClip;
+            }
+        }
+
+        bool HasMotionMatching => motionMatcher != null && motionMatcher.Ready;
+        float MovementYaw => orbitCamera ? orbitCamera.Yaw
+            : movementCamera ? movementCamera.eulerAngles.y : spawnRotation.eulerAngles.y;
+
+        public void SetMovementCamera(Transform cameraTransform)
+        {
+            movementCamera = cameraTransform;
+            orbitCamera = cameraTransform ? cameraTransform.GetComponent<GuardianLabCamera>() : null;
+        }
+
+        public void ConfigureLocomotion(GuardianLocomotionData data)
+        {
+            locomotion = data;
+            if (Ready) InitializeMotionMatcher();
+        }
+
+        void InitializeMotionMatcher()
+        {
+            motionMatcher = locomotion ? new GuardianMotionMatcher(locomotion, transform, visual, visualOffset) : null;
+        }
 
         public void Configure(Animator animator, Transform holder, Transform skeletonRoot, Transform launch,
             AnimationClip[] motions, Travel jumpPath, Travel divePath, Travel risePath)
@@ -85,6 +120,7 @@ namespace TanShadow.MotionMatchingLab
             capsule = GetComponent<CharacterController>();
             spawn = transform.position;
             spawnRotation = transform.rotation;
+            SetMovementCamera(movementCamera);
             visualBind = visualOffset.localPosition;
             rootBind = transform.InverseTransformPoint(visualRoot.position);
             visual.applyRootMotion = false;
@@ -102,6 +138,7 @@ namespace TanShadow.MotionMatchingLab
             }
             AnimationPlayableOutput.Create(graph, "Guardian", visual).SetSourcePlayable(mixer);
             graph.Play();
+            InitializeMotionMatcher();
             ResetPose();
         }
 
@@ -109,6 +146,7 @@ namespace TanShadow.MotionMatchingLab
         {
             if (graph.IsValid())
                 graph.Destroy();
+            motionMatcher = null;
             if (visualOffset)
                 visualOffset.localPosition = visualBind;
         }
@@ -123,28 +161,31 @@ namespace TanShadow.MotionMatchingLab
                     Tick(Vector2.zero, false, false, false, false, false, false, Time.deltaTime);
                 else
                 {
-                    if (active != Clip.Idle) Begin(State.Ground, Clip.Idle, .13f);
+                    if (active != Clip.Idle || state == State.IdleBridge) Begin(State.Ground, Clip.Idle, .13f);
                     StopMovement();
-                    Evaluate(Mathf.Min(Time.deltaTime, .05f));
+                    float dt = Mathf.Min(Time.deltaTime, .05f);
+                    AdvanceMotionMatching(dt);
+                    Evaluate(dt);
                 }
                 return;
             }
             Keyboard key = Keyboard.current;
             Mouse mouse = Mouse.current;
+            bool mouseActions = mouse != null && (!orbitCamera || orbitCamera.MouseActionsEnabled);
             Vector2 move = key == null ? Vector2.zero : new Vector2(
                 (key.dKey.isPressed ? 1f : 0f) - (key.aKey.isPressed ? 1f : 0f),
                 (key.wKey.isPressed ? 1f : 0f) - (key.sKey.isPressed ? 1f : 0f));
             if (movementCamera)
             {
-                Vector3 world = Quaternion.Euler(0f, movementCamera.eulerAngles.y, 0f)
+                Vector3 world = Quaternion.Euler(0f, MovementYaw, 0f)
                                 * new Vector3(move.x, 0f, move.y);
                 move = new Vector2(world.x, world.z);
             }
             Tick(move, key != null && (key.leftAltKey.isPressed || key.rightAltKey.isPressed),
                 key != null && (key.leftShiftKey.isPressed || key.rightShiftKey.isPressed),
-                (mouse != null && mouse.leftButton.wasPressedThisFrame)
+                (mouseActions && mouse.leftButton.wasPressedThisFrame)
                     || (movementCamera && key != null && key.fKey.wasPressedThisFrame),
-                mouse != null && mouse.rightButton.wasPressedThisFrame,
+                mouseActions && mouse.rightButton.wasPressedThisFrame,
                 enableBarAction && key != null && key.eKey.wasPressedThisFrame,
                 key != null && key.spaceKey.wasPressedThisFrame, Time.deltaTime,
                 key != null && key.qKey.wasPressedThisFrame);
@@ -161,6 +202,9 @@ namespace TanShadow.MotionMatchingLab
             {
                 case State.Ground:
                     Locomote(move, walk, sprint, left, right, grab, divePressed, gesturePressed, dt);
+                    break;
+                case State.IdleBridge:
+                    if (blendTime >= blendLength) StartGroundAction(queuedAction);
                     break;
                 case State.Attack:
                     float hitTime = clips[(int)active].length * (active == Clip.LeftSlash ? leftSlashContact : rightSlashContact);
@@ -189,6 +233,7 @@ namespace TanShadow.MotionMatchingLab
                     AdvanceTravel(rise, State.Ground, Clip.Idle, .105f, dt);
                     break;
             }
+            AdvanceMotionMatching(dt);
             Evaluate(dt);
             if (contact.HasValue) SlashContact?.Invoke(this, contact.Value);
         }
@@ -197,10 +242,10 @@ namespace TanShadow.MotionMatchingLab
         {
             if (!Ready) return;
             state = State.Ground;
-            active = Clip.Idle;
-            time = verticalSpeed = yawSpeed = 0f;
-            advanceStride = false;
-            velocity = acceleration = Vector3.zero;
+            active = queuedAction = Clip.Idle;
+            time = 0f;
+            StopMovement();
+            motionMatcher?.Reset();
             pace = 1f;
             Array.Clear(weights, 0, ClipCount);
             Array.Clear(times, 0, ClipCount);
@@ -223,30 +268,22 @@ namespace TanShadow.MotionMatchingLab
             {
                 if (enableBarAction && grab && NearTakeoff())
                 {
-                    StopMovement();
-                    alignFrom = transform.position;
-                    alignRotation = transform.rotation;
-                    alignDuration = Mathf.Lerp(.09f, .20f, Quaternion.Angle(alignRotation, takeoff.rotation) / 180f);
-                    Begin(State.Align, Clip.JumpToBar, .085f);
+                    RequestGroundAction(Clip.JumpToBar);
                     return;
                 }
                 if (divePressed)
                 {
-                    StopMovement();
-                    journeyStart = transform.position;
-                    Begin(State.Dive, Clip.Dive, .085f);
+                    RequestGroundAction(Clip.Dive);
                     return;
                 }
                 if (left || right)
                 {
-                    StopMovement();
-                    Begin(State.Attack, right ? Clip.RightSlash : Clip.LeftSlash, .075f);
+                    RequestGroundAction(right ? Clip.RightSlash : Clip.LeftSlash);
                     return;
                 }
-                if (gesturePressed && active == Clip.Idle && input.sqrMagnitude <= .001f)
+                if (gesturePressed && (HasMotionMatching || (active == Clip.Idle && input.sqrMagnitude <= .001f)))
                 {
-                    StopMovement();
-                    Begin(State.Gesture, Clip.PalmUp, .14f);
+                    RequestGroundAction(Clip.PalmUp);
                     return;
                 }
             }
@@ -254,17 +291,32 @@ namespace TanShadow.MotionMatchingLab
             Vector3 wish = Vector3.ClampMagnitude(new Vector3(input.x, 0f, input.y), 1f);
             bool moving = wish.sqrMagnitude > .001f;
             bool walking = walk && !sprint;
+            Gait gait = sprint ? Gait.Sprint : walking ? Gait.Walk : Gait.Run;
             float speed = sprint ? 6.45f : walking ? 1.88f : 4.70f;
+            float matchedSpeed = speed;
+            float turnScale = HasMotionMatching && capsule.isGrounded
+                ? motionMatcher.FaceMovement(MovementYaw, gait, velocity.magnitude, moving, dt) : 1f;
             if (moving)
             {
-                float desiredYaw = Mathf.Atan2(wish.x, wish.z) * Mathf.Rad2Deg;
-                float yaw = Mathf.SmoothDampAngle(transform.eulerAngles.y, desiredYaw, ref yawSpeed, .085f, 720f, dt);
-                transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-                velocity = Vector3.SmoothDamp(velocity, wish * speed, ref acceleration, .115f, 36f, dt);
+                if (HasMotionMatching)
+                {
+                    matchedSpeed = motionMatcher.MoveSpeed(gait, wish, MovementYaw);
+                    speed = matchedSpeed * turnScale;
+                }
+                else
+                {
+                    float desiredYaw = Mathf.Atan2(wish.x, wish.z) * Mathf.Rad2Deg;
+                    float yaw = Mathf.SmoothDampAngle(transform.eulerAngles.y, desiredYaw, ref yawSpeed, .085f, 720f, dt);
+                    transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                }
+                DriveOnGround(wish * speed, .115f, 36f, dt);
             }
             else
             {
-                velocity = acceleration = Vector3.zero;
+                if (HasMotionMatching && velocity.sqrMagnitude > .005f)
+                    DriveOnGround(Vector3.zero, .10f, 60f, dt);
+                else
+                    velocity = acceleration = Vector3.zero;
                 yawSpeed = 0f;
             }
             verticalSpeed = capsule.isGrounded ? -2f : verticalSpeed - 18f * dt;
@@ -275,10 +327,16 @@ namespace TanShadow.MotionMatchingLab
             if ((contact & CollisionFlags.Sides) != 0)
                 velocity = moved;
 
-            advanceStride = moving && moved.magnitude >= (active == Clip.Idle ? .30f : .20f);
+            float movedSpeed = moved.magnitude;
+            advanceStride = moving && movedSpeed >= (active == Clip.Idle ? .30f : .20f);
+            bool blocked = (contact & CollisionFlags.Sides) != 0 && movedSpeed < .20f;
+            motionGait = moving && !blocked ? gait : Gait.Idle;
+            wantedMotionVelocity = motionGait != Gait.Idle ? wish * matchedSpeed : Vector3.zero;
+            actualMotionVelocity = moved;
+
             Clip next = !advanceStride ? Clip.Idle : walking ? Clip.Walk : Clip.Run;
             float strideSpeed = next == Clip.Walk ? 1.88f : 4.70f;
-            float targetRate = next == Clip.Idle ? 1f : Mathf.Clamp(moved.magnitude / strideSpeed, .5f, 1.45f);
+            float targetRate = next == Clip.Idle ? 1f : Mathf.Clamp(movedSpeed / strideSpeed, .5f, 1.45f);
             pace = Mathf.Lerp(pace, targetRate, 1f - Mathf.Exp(-18f * dt));
             if (active != next)
             {
@@ -286,6 +344,61 @@ namespace TanShadow.MotionMatchingLab
                 float stride = gaitSwitch ? Mathf.Repeat((float)times[(int)active] / clips[(int)active].length * 4f, 1f) : 0f;
                 Play(next, gaitSwitch ? .13f : next == Clip.Idle ? .08f : .10f, clips[(int)next].length * stride / 4f);
             }
+        }
+
+        void DriveOnGround(Vector3 desired, float response, float maxAcceleration, float dt)
+        {
+            if (HasMotionMatching && motionMatcher.Pivoting && desired.sqrMagnitude < .001f)
+            {
+                velocity = Vector3.MoveTowards(velocity, Vector3.zero, 195f * dt);
+                acceleration = Vector3.zero;
+                return;
+            }
+
+            velocity = Vector3.SmoothDamp(velocity, desired, ref acceleration, response, maxAcceleration, dt);
+        }
+
+        void RequestGroundAction(Clip clip)
+        {
+            StopMovement();
+            if (!HasMotionMatching)
+            {
+                StartGroundAction(clip);
+                return;
+            }
+
+            queuedAction = clip;
+            Begin(State.IdleBridge, Clip.Idle, IdleBridgeDuration);
+        }
+
+        void StartGroundAction(Clip clip)
+        {
+            switch (clip)
+            {
+                case Clip.JumpToBar:
+                    alignFrom = transform.position;
+                    alignRotation = transform.rotation;
+                    alignDuration = Mathf.Lerp(.09f, .20f, Quaternion.Angle(alignRotation, takeoff.rotation) / 180f);
+                    Begin(State.Align, Clip.JumpToBar, .085f);
+                    break;
+                case Clip.Dive:
+                    journeyStart = transform.position;
+                    Begin(State.Dive, Clip.Dive, .085f);
+                    break;
+                case Clip.LeftSlash:
+                case Clip.RightSlash:
+                    Begin(State.Attack, clip, .075f);
+                    break;
+                case Clip.PalmUp:
+                    Begin(State.Gesture, Clip.PalmUp, .14f);
+                    break;
+            }
+        }
+
+        void AdvanceMotionMatching(float dt)
+        {
+            motionMatcher?.Advance(motionGait, wantedMotionVelocity, actualMotionVelocity, MovementYaw,
+                state == State.Ground && capsule.isGrounded && InputEnabled, dt);
         }
 
         bool NearTakeoff()
@@ -299,6 +412,8 @@ namespace TanShadow.MotionMatchingLab
             velocity = acceleration = Vector3.zero;
             verticalSpeed = yawSpeed = 0f;
             advanceStride = false;
+            motionGait = Gait.Idle;
+            wantedMotionVelocity = actualMotionVelocity = Vector3.zero;
         }
 
         void Align(float dt)
@@ -350,6 +465,7 @@ namespace TanShadow.MotionMatchingLab
         void Begin(State next, Clip clip, float blend)
         {
             state = next;
+            if (next != State.IdleBridge) queuedAction = Clip.Idle;
             time = 0f;
             Play(clip, blend, 0f);
         }
@@ -388,6 +504,7 @@ namespace TanShadow.MotionMatchingLab
             // More than one top-level bone carries the translation in the FBX.
             // Cancel it on their shared model parent so no skinned branches can separate.
             visualOffset.localPosition = visualBind + rootBind - transform.InverseTransformPoint(visualRoot.position);
+            motionMatcher?.ApplyPose();
         }
     }
 }

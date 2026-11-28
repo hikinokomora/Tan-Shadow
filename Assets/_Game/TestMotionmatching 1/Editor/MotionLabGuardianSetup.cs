@@ -111,6 +111,7 @@ namespace TanShadow.MotionMatchingLab.Editor
             Undo.RecordObject(camera, "Frame Guardian and the grab station");
             camera.fieldOfView = 46f;
             follow.Configure(player);
+            controller.SetMovementCamera(follow.transform);
 
             EditorSceneManager.MarkSceneDirty(scene);
             AssetDatabase.SaveAssets();

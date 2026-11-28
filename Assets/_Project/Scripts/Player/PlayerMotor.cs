@@ -131,7 +131,19 @@ namespace ShadowTan.Player
             SetGrounded(wasEnabled && ProbeGround());
         }
 
-        void ApplyMotion(float deltaTime)
+        public void BeginDive(float liftSpeed)
+        {
+            verticalVelocity = Mathf.Max(0f, liftSpeed);
+            SetGrounded(false);
+        }
+
+        public void MoveDive(Vector3 velocity, float gravity, float deltaTime)
+        {
+            planarVelocity = velocity;
+            ApplyMotion(deltaTime, gravity);
+        }
+
+        void ApplyMotion(float deltaTime, float gravity = -1f)
         {
             if (suspended || config == null || deltaTime <= 0f) return;
 
@@ -141,7 +153,7 @@ namespace ShadowTan.Player
             }
             else
             {
-                verticalVelocity -= config.gravity * deltaTime;
+                verticalVelocity -= (gravity >= 0f ? gravity : config.gravity) * deltaTime;
             }
 
             var motion = planarVelocity + externalVelocity;
@@ -159,6 +171,7 @@ namespace ShadowTan.Player
 
             motion.y += verticalVelocity;
             var contacts = controller.Move(motion * deltaTime);
+            if ((contacts & CollisionFlags.Above) != 0 && verticalVelocity > 0f) verticalVelocity = 0f;
             SetGrounded((contacts & CollisionFlags.Below) != 0);
             externalVelocity = Vector3.MoveTowards(externalVelocity, Vector3.zero, 10f * deltaTime);
         }

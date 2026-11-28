@@ -28,13 +28,11 @@ namespace ShadowTan.EditorTools
         const float TransitionTime = 0.08f;
         const float BakeFrameRate = 30f;
 
-        // В наборе нет короткого кувырка: он собирается из нырка и подъёма с перекрытием,
-        // лежачая часть вырезана. Секунды исходных клипов.
-        const float DiveFrom = 0.10f;
-        const float DiveTo = 0.95f;
-        const float RiseFrom = 0.10f;
-        const float RiseTo = 1.10f;
-        const float RollCrossfade = 0.12f;
+        // Полные нырок и подъём с коротким перекрытием, без вырезания приземления.
+        // В режиме Dive Dodge клип играет с исходной скоростью, движение заканчивается до подъёма.
+        const float DiveFrom = 0f;
+        const float RiseFrom = 0f;
+        const float RollCrossfade = 0.05f;
 
         // Допуск прореживания ключей запечённого кувырка (компоненты кватерниона и метры).
         const float ReduceTolerance = 0.0005f;
@@ -46,6 +44,22 @@ namespace ShadowTan.EditorTools
         sealed class GuardianClips
         {
             public AnimationClip Idle, Walk, Run, RightSlash, Dive, Rise, Hang, Stab;
+        }
+
+        [MenuItem("ShadowTan/Setup/Player/Dive Dodge")]
+        public static void SetupDiveDodge()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                throw new InvalidOperationException("Выйди из Play Mode.");
+            var config = AssetDatabase.LoadAssetAtPath<PlayerConfig>(ConfigPath);
+            var clips = LoadClips();
+            var roll = BakeRoll(clips.Dive, clips.Rise);
+            config.diveDodge = true;
+            config.rollDuration = roll.length;
+            EditorUtility.SetDirty(config);
+            BuildController(clips, roll, config, AssetDatabase.LoadAssetAtPath<GameObject>(ClipsFolder + "/Idle.fbx"));
+            AssetDatabase.SaveAssets();
+            Debug.Log($"ShadowTan: рывок-нырок {roll.length:F2} с, исходные Dive + Rise без ускорения.");
         }
 
         [MenuItem("ShadowTan/Setup/Player/Guardian Heroine")]
@@ -174,8 +188,8 @@ namespace ShadowTan.EditorTools
 
         static AnimationClip BakeRoll(AnimationClip dive, AnimationClip rise)
         {
-            var diveLength = DiveTo - DiveFrom;
-            var riseLength = RiseTo - RiseFrom;
+            var diveLength = dive.length - DiveFrom;
+            var riseLength = rise.length - RiseFrom;
             var length = diveLength + riseLength - RollCrossfade;
             var frames = Mathf.CeilToInt(length * BakeFrameRate) + 1;
 

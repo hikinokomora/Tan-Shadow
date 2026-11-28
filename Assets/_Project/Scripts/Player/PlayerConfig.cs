@@ -58,6 +58,32 @@ namespace ShadowTan.Player
         [Tbd("ARCHITECTURE §9.4")]
         public bool rollSteerable;
 
+        [Header("Рывок-нырок (вместо кувырка)")]
+        [Tooltip("Короткий отрыв только при уклонении; отдельного прыжка нет")]
+        public bool diveDodge;
+
+        [Tooltip("Начало броска, с от начала анимации")]
+        [Tbd("Автор: рывок-падение как в Helldivers 2")]
+        public float diveTakeoffTime = 0.32f;
+
+        [Tooltip("Конец скольжения, с от начала анимации; далее подъём без перемещения")]
+        [Tbd("Автор: рывок-падение как в Helldivers 2")]
+        public float diveSlideEndTime = 1.02f;
+
+        [Tooltip("Начальная вертикальная скорость броска, м/с")]
+        [Tbd("Автор: короткий отрыв в уклонении")]
+        public float diveLiftSpeed = 3.2f;
+
+        [Tooltip("Ускорение падения в нырке, м/с²")]
+        [Tbd("Автор: рывок-падение как в Helldivers 2")]
+        public float diveGravity = 14f;
+
+        public float DiveTravel(float elapsed)
+        {
+            var t = Mathf.InverseLerp(diveTakeoffTime, Mathf.Max(diveSlideEndTime, diveTakeoffTime + 0.01f), elapsed);
+            return rollDistance * (1f - (1f - t) * (1f - t));
+        }
+
         [Header("Меч")]
         [Tbd("ARCHITECTURE §9.4")]
         public float attackDuration = 0.5f;

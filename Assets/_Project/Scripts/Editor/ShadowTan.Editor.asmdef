@@ -5,7 +5,10 @@
         "ShadowTan.Core",
         "ShadowTan.Combat",
         "ShadowTan.Player",
+        "ShadowTan.Gameplay.Autumn",
         "ShadowTan.Narrative",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.HighDefinition.Runtime",
         "UnityEngine.UI",
         "Unity.InputSystem"
     ],

@@ -6094,6 +6094,63 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: -5730690917927361104, guid: f086d9d357da1447ebffb03d2bf4cace, type: 3}
+--- !u!1001 &1607991431
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 4328527356202791904, guid: a2478ace80c7e68479f65c60066c43d2, type: 3}
+      propertyPath: m_Name
+      value: ISS (old greybox)
+      objectReference: {fileID: 0}
+    - target: {fileID: 7196913456231528170, guid: a2478ace80c7e68479f65c60066c43d2, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 80
+      objectReference: {fileID: 0}
+    - target: {fileID: 7196913456231528170, guid: a2478ace80c7e68479f65c60066c43d2, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 25
+      objectReference: {fileID: 0}
+    - target: {fileID: 7196913456231528170, guid: a2478ace80c7e68479f65c60066c43d2, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 140
+      objectReference: {fileID: 0}
+    - target: {fileID: 7196913456231528170, guid: a2478ace80c7e68479f65c60066c43d2, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.9238795
+      objectReference: {fileID: 0}
+    - target: {fileID: 7196913456231528170, guid: a2478ace80c7e68479f65c60066c43d2, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7196913456231528170, guid: a2478ace80c7e68479f65c60066c43d2, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.38268346
+      objectReference: {fileID: 0}
+    - target: {fileID: 7196913456231528170, guid: a2478ace80c7e68479f65c60066c43d2, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7196913456231528170, guid: a2478ace80c7e68479f65c60066c43d2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7196913456231528170, guid: a2478ace80c7e68479f65c60066c43d2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7196913456231528170, guid: a2478ace80c7e68479f65c60066c43d2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: a2478ace80c7e68479f65c60066c43d2, type: 3}
 --- !u!64 &1630069229
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -6719,3 +6776,4 @@ SceneRoots:
   m_Roots:
   - {fileID: 962792815}
   - {fileID: 2026835465}
+  - {fileID: 1607991431}

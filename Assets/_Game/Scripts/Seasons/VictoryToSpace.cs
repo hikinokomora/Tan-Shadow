@@ -12,13 +12,19 @@ namespace TanShadow.Seasons
         [Tooltip("Космическая сцена после победы (должна быть в Build Settings)")]
         public string spaceScene;
         public LoadingCoverConfig loadingConfig;
+        [Tooltip("После победы игрок сам подходит к выходу.")]
+        public bool waitForPlayerReturn;
 
         void OnEnable() => SeasonProgress.Defeated += OnDefeated;
         void OnDisable() => SeasonProgress.Defeated -= OnDefeated;
 
         void OnDefeated(Season s)
         {
-            if (s != season) return;
+            if (s == season && !waitForPlayerReturn) Travel();
+        }
+
+        public void Travel()
+        {
             if (!string.IsNullOrEmpty(spaceScene) && Application.CanStreamedLevelBeLoaded(spaceScene))
                 LoadingCover.LoadScene(spaceScene, LoadingCover.Kind.Yang, loadingConfig);
             else

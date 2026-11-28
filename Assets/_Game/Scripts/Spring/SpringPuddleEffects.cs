@@ -1,5 +1,6 @@
 using System;
 using TanShadow.Player;
+using TanShadow.MotionMatchingLab;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Random = UnityEngine.Random;
@@ -30,6 +31,7 @@ public sealed class SpringPuddleEffects : MonoBehaviour
 
     private readonly Vector4[] ripples = new Vector4[8];
     private CharacterController body;
+    private MotionLabGuardian guardian;
     private ParticleSystem droplets;
     private Transform leftFoot, rightFoot;
     private Vector3 previous;
@@ -56,6 +58,7 @@ public sealed class SpringPuddleEffects : MonoBehaviour
 
         previous = player.transform.position;
         body = player.GetComponent<CharacterController>();
+        guardian = player.GetComponent<MotionLabGuardian>();
         var animator = player.GetComponentInChildren<Animator>();
         if (animator && animator.isHuman)
         {
@@ -88,7 +91,8 @@ public sealed class SpringPuddleEffects : MonoBehaviour
         Vector3 root = player.transform.position;
         Vector3 delta = root - previous;
         previous = root;
-        if (delta.sqrMagnitude > 4f || !player.isActiveAndEnabled || !body.enabled)
+        bool inputActive = guardian ? guardian.isActiveAndEnabled && guardian.InputEnabled : player.isActiveAndEnabled;
+        if (delta.sqrMagnitude > 4f || !inputActive || !body.enabled)
         {
             ClearEffects();
             return;
@@ -100,7 +104,7 @@ public sealed class SpringPuddleEffects : MonoBehaviour
         if (dt <= 0f)
             return;
 
-        bool dash = player.State == PlayerState.Dash;
+        bool dash = guardian ? guardian.IsDiving : player.State == PlayerState.Dash;
         if (dash && !rolling)
             stepDistance = .48f;
         rolling = dash;

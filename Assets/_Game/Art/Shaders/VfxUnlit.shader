@@ -9,6 +9,7 @@ Shader "TanShadow/VfxUnlit"
         _MainTex ("Texture", 2D) = "white" {}
         [HDR] _Color ("Color", Color) = (1, 1, 1, 1)
         _Nits ("Brightness, nits", Float) = 500
+        _DepthFade ("Soft intersection distance", Float) = 0
         [Enum(Alpha, 0, Additive, 1, Multiply, 2)] _Mode ("Mode", Float) = 0
         [HideInInspector] _SrcBlend ("", Float) = 5
         [HideInInspector] _DstBlend ("", Float) = 10
@@ -41,6 +42,7 @@ Shader "TanShadow/VfxUnlit"
             float4 _Color;
             float _Nits;
             float _Mode;
+            float _DepthFade;
 
             struct Attributes
             {
@@ -71,7 +73,22 @@ Shader "TanShadow/VfxUnlit"
 
             float4 Frag(Varyings input) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float4 c = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv) * _Color * input.color;
+                if (_DepthFade > 0.0)
+                {
+                    float depth = LoadCameraDepth(uint2(input.positionCS.xy));
+                    float gap = LinearEyeDepth(depth, _ZBufferParams) - LinearEyeDepth(input.positionCS.z, _ZBufferParams);
+                    if (unity_OrthoParams.w > 0.5)
+                    {
+                        #if UNITY_REVERSED_Z
+                            gap = (input.positionCS.z - depth) * (_ProjectionParams.z - _ProjectionParams.y);
+                        #else
+                            gap = (depth - input.positionCS.z) * (_ProjectionParams.z - _ProjectionParams.y);
+                        #endif
+                    }
+                    c.a *= smoothstep(0.0, _DepthFade, gap);
+                }
                 if (_Mode > 1.5)
                     return float4(lerp(float3(1, 1, 1), c.rgb, saturate(c.a)), 1);   // Blend DstColor Zero
                 float3 rgb = c.rgb * (_Nits * GetCurrentExposureMultiplier());

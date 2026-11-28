@@ -29,6 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _DepthFade: 1.15
     - _DstBlend: 1
     - _Mode: 1
     - _Nits: 1700

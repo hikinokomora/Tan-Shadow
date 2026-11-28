@@ -11,6 +11,10 @@ namespace TanShadow.MotionMatchingLab
     public sealed class MotionLabGuardian : MonoBehaviour
     {
         public enum Clip { Idle, Walk, Run, LeftSlash, RightSlash, JumpToBar, Hang, Stab, Dive, Rise, PalmUp }
+        public event Action<MotionLabGuardian, Clip> SlashContact;
+
+        [SerializeField, Range(.1f, .9f)] float leftSlashContact = .46f;
+        [SerializeField, Range(.1f, .9f)] float rightSlashContact = .40f;
         enum State { Ground, Attack, Align, Jump, Hang, Stab, Dive, Rise, Gesture }
 
         [Serializable]
@@ -33,6 +37,8 @@ namespace TanShadow.MotionMatchingLab
         [SerializeField] Animator visual;
         [SerializeField] Transform visualOffset, visualRoot, takeoff;
         [SerializeField] AnimationClip[] clips;
+        [SerializeField] bool enableBarAction = true;
+        [SerializeField] Transform movementCamera;
         [SerializeField] Travel jump, dive, rise;
 
         readonly float[] weights = new float[ClipCount];
@@ -44,13 +50,14 @@ namespace TanShadow.MotionMatchingLab
         PlayableGraph graph;
         AnimationMixerPlayable mixer;
         Vector3 visualBind, rootBind, spawn, journeyStart, alignFrom, velocity, acceleration;
-        Quaternion alignRotation;
+        Quaternion alignRotation, spawnRotation;
         State state;
         Clip active;
         bool advanceStride;
         float time, blendTime, blendLength, pace = 1f, alignDuration, verticalSpeed, yawSpeed;
 
         public bool Ready => graph.IsValid();
+        public bool IsDiving => state == State.Dive;
         public bool InputEnabled { get; set; } = true;
         public Transform Takeoff => takeoff;
         public string Status => state.ToString();
@@ -71,12 +78,13 @@ namespace TanShadow.MotionMatchingLab
 
         void OnEnable()
         {
-            if (!visual || !visualOffset || !visualRoot || !takeoff || clips == null || clips.Length != ClipCount
+            if (!visual || !visualOffset || !visualRoot || (enableBarAction && !takeoff) || clips == null || clips.Length != ClipCount
                 || Array.Exists(clips, clip => !clip))
                 return;
 
             capsule = GetComponent<CharacterController>();
             spawn = transform.position;
+            spawnRotation = transform.rotation;
             visualBind = visualOffset.localPosition;
             rootBind = transform.InverseTransformPoint(visualRoot.position);
             visual.applyRootMotion = false;
@@ -107,18 +115,37 @@ namespace TanShadow.MotionMatchingLab
 
         void Update()
         {
-            if (!InputEnabled || !Ready)
+            if (!Ready)
                 return;
+            if (!InputEnabled)
+            {
+                if (state == State.Attack)
+                    Tick(Vector2.zero, false, false, false, false, false, false, Time.deltaTime);
+                else
+                {
+                    if (active != Clip.Idle) Begin(State.Ground, Clip.Idle, .13f);
+                    StopMovement();
+                    Evaluate(Mathf.Min(Time.deltaTime, .05f));
+                }
+                return;
+            }
             Keyboard key = Keyboard.current;
             Mouse mouse = Mouse.current;
             Vector2 move = key == null ? Vector2.zero : new Vector2(
                 (key.dKey.isPressed ? 1f : 0f) - (key.aKey.isPressed ? 1f : 0f),
                 (key.wKey.isPressed ? 1f : 0f) - (key.sKey.isPressed ? 1f : 0f));
+            if (movementCamera)
+            {
+                Vector3 world = Quaternion.Euler(0f, movementCamera.eulerAngles.y, 0f)
+                                * new Vector3(move.x, 0f, move.y);
+                move = new Vector2(world.x, world.z);
+            }
             Tick(move, key != null && (key.leftAltKey.isPressed || key.rightAltKey.isPressed),
                 key != null && (key.leftShiftKey.isPressed || key.rightShiftKey.isPressed),
-                mouse != null && mouse.leftButton.wasPressedThisFrame,
+                (mouse != null && mouse.leftButton.wasPressedThisFrame)
+                    || (movementCamera && key != null && key.fKey.wasPressedThisFrame),
                 mouse != null && mouse.rightButton.wasPressedThisFrame,
-                key != null && key.eKey.wasPressedThisFrame,
+                enableBarAction && key != null && key.eKey.wasPressedThisFrame,
                 key != null && key.spaceKey.wasPressedThisFrame, Time.deltaTime,
                 key != null && key.qKey.wasPressedThisFrame);
         }
@@ -129,12 +156,17 @@ namespace TanShadow.MotionMatchingLab
             if (!Ready || deltaTime <= 0)
                 return;
             float dt = Mathf.Min(deltaTime, .05f);
+            Clip? contact = null;
             switch (state)
             {
                 case State.Ground:
                     Locomote(move, walk, sprint, left, right, grab, divePressed, gesturePressed, dt);
                     break;
                 case State.Attack:
+                    float hitTime = clips[(int)active].length * (active == Clip.LeftSlash ? leftSlashContact : rightSlashContact);
+                    if (time < hitTime && time + dt >= hitTime) contact = active;
+                    if (Ended(dt)) Begin(State.Ground, Clip.Idle, .105f);
+                    break;
                 case State.Gesture:
                     if (Ended(dt)) Begin(State.Ground, Clip.Idle, .105f);
                     break;
@@ -158,10 +190,12 @@ namespace TanShadow.MotionMatchingLab
                     break;
             }
             Evaluate(dt);
+            if (contact.HasValue) SlashContact?.Invoke(this, contact.Value);
         }
 
-        void ResetPose()
+        public void ResetPose()
         {
+            if (!Ready) return;
             state = State.Ground;
             active = Clip.Idle;
             time = verticalSpeed = yawSpeed = 0f;
@@ -181,13 +215,13 @@ namespace TanShadow.MotionMatchingLab
             if (transform.position.y < -5f)
             {
                 capsule.enabled = false;
-                transform.SetPositionAndRotation(spawn, takeoff.rotation);
+                transform.SetPositionAndRotation(spawn, enableBarAction && takeoff ? takeoff.rotation : spawnRotation);
                 capsule.enabled = true;
                 ResetPose();
             }
             if (capsule.isGrounded)
             {
-                if (grab && NearTakeoff())
+                if (enableBarAction && grab && NearTakeoff())
                 {
                     StopMovement();
                     alignFrom = transform.position;

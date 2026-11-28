@@ -3,6 +3,7 @@
 
 float4 _QinglongGrassActor;
 float4 _QinglongGrassActorMotion;
+float4 _QinglongFoliageVisibility;
 
 void ApplyVertexModification(AttributesMesh input, float3 normalWS, inout float3 positionRWS, float3 timeParameters)
 {
@@ -30,6 +31,14 @@ void ApplyVertexModification(AttributesMesh input, float3 normalWS, inout float3
                           * _QinglongGrassActor.w * _QinglongGrassActorMotion.z;
     const float2 push = side * clamp(lateral / .20, -1, 1) * nearActor * _QinglongPlantSettings.z;
     positionRWS.xz += flexibility * (wind + push);
+
+    if (!sharedMesh && _QinglongFoliageVisibility.w > 0)
+    {
+        const float distanceToView = distance(root.xz, _QinglongFoliageVisibility.xy);
+        const float growth = 1.0 - smoothstep(_QinglongFoliageVisibility.z, _QinglongFoliageVisibility.w, distanceToView);
+        const float3 rootRWS = TransformObjectToWorld(float3(0, 0, 0));
+        positionRWS = rootRWS + (positionRWS - rootRWS) * growth;
+    }
 }
 
 #endif

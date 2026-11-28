@@ -347,7 +347,7 @@ namespace ShadowTan.EditorTools
             }
 
             // Перепечённые чанки снова с прокси тени только в LOD0 — возвращаем прокси во все LOD (шаг 11 делает то же для всех).
-            ShadowProxies(c, out _, out _, out _, out _);
+            ShadowProxies(c, out _, out _, out _);
             c.Report.Add($"Trail width {2f * OldHalfWidth:F2} -> {2f * HalfWidth:F2} m; ambush/eyes offset {EyesOffset:F2} m; walls moved {legacyWalls}.");
         }
 
@@ -1501,26 +1501,56 @@ namespace ShadowTan.EditorTools
         // а тени более далёких чанков в зону у камеры не попадали (при солнце под 32° они ложатся на 20-25 м) — полосы обрывались.
         // Дальность задавал локальный volume тропы: 35 м, один каскад, границы 0 (резкий обрыв), при входе на тропу число
         // каскадов менялось скачком. Разрешение Sun — 512, потолок качества Performant — 1024.
-        // Что стало. Прокси есть в каждом LOD: ближний (из LOD1, 6 граней) в LOD0 и LOD1, дальний (из LOD2) в LOD2; дальше LOD2
-        // чанк не рисуется, до него тень не пропадает. Оба строятся по одному правилу, поэтому при смене LOD тень не меняется.
+        // Что стало. У каждого чанка один прокси (стебли без листьев из LOD1, 6 граней) и он стоит во всех трёх LOD: до отсечения
+        // чанка (LOD2 — сотни метров) тень не пропадает и не меняет форму. Отдельный дальний прокси из 4 граней и 2 колец
+        // ломал изгиб стебля на ≈7 см, и тонкие полосы тени смещались при смене LOD. Все прокси вместе — ≈120 тыс. треугольников.
         // Настройки теней — в глобальном PP_Autumn_Gameplay_Warm: 120 м, 4 каскада, мягкие границы, затухание у дальнего края.
         const float ShadowDistance = 120f;
         const int SunShadowResolution = 2048;
         const string PostPath = Generated + "/Post/PP_Autumn_Gameplay_Warm.asset";
         const string TrailAtmospherePath = ForestFolder + "/ForestBake_TrailAtmosphere.asset";
 
-        // Густота и толщина теневых стеблей. Все стебли — почти сплошная тень (при солнце под 32° плотная стена даёт
-        // полную тень и тонкие щели света), поэтому берётся доля стеблей, а толщина увеличена — полосы света остаются
-        // широкими и мягкими, как было у камеры. Значения подобраны по кадрам (ARCHITECTURE §13.3.1).
-        internal static float ShadowStemKeep = 0.4f;
-        internal static float ShadowStemWidth = 2f;
+        // Густота и толщина теневых стеблей. Все стебли — почти сплошная тень (при солнце под 32° плотная стена даёт полную
+        // тень и тонкие щели света; доля 67 % тропу почти не освещала), поэтому берётся пятая часть стеблей, утолщённых в 1,5
+        // раза: полосы света остаются широкими, как раньше у камеры, но теперь идут по всей тропе. Подбор по доле света на
+        // полу тропы в ближней/средней/дальней полосе кадра с камеры на z=10: было 34/56/81 % (дальше тени нет), стало ≈39/34/40 %.
+        // Поля internal static (не const), чтобы подбирать значения в редакторе без перекомпиляции.
+        internal static float ShadowStemKeep = 0.2f;
+        internal static float ShadowStemWidth = 1.5f;
 
         static void ForestShadows(Context c)
         {
-            int chunks = ShadowProxies(c, out long nearTris, out long farTris, out int kept, out int total);
+            int chunks = ShadowProxies(c, out long tris, out int kept, out int total);
             ShadowSettings(c);
-            c.Report.Add($"Forest shadows: proxies in every LOD for {chunks} chunks; {kept}/{total} stems ({ShadowStemKeep:P0}) ×{ShadowStemWidth:0.#} wide; " +
-                         $"near {nearTris:N0} tris in LOD0+LOD1, far {farTris:N0} tris in LOD2.");
+            PropLods(c);
+            c.Report.Add($"Forest shadows: one proxy per chunk in all 3 LODs for {chunks} chunks; {kept}/{total} stems ({ShadowStemKeep:P0}) ×{ShadowStemWidth:0.#} wide, {tris:N0} tris.");
+        }
+
+        // Пропсы Tripo (брёвна, камни, обломки, пучки соломы): LOD0 держался всего 7-14 м, а отсечение шло на 35-70 м
+        // (пучки соломы на кромке арены — на 20 м), при этом контактные пятна под ними (`TripoProp_ContactPatches`, один
+        // меш без LOD) оставались висеть сами по себе. Пороги подняты: детальность дольше, отсечение — за пределами тропы.
+        // Пороги абсолютные, повторный запуск ничего не накапливает.
+        static readonly float[] SolidPropLods = { 0.40f, 0.16f, 0.04f };
+        static readonly float[] StrawPropLods = { 0.22f, 0.12f, 0.03f };
+
+        static void PropLods(Context c)
+        {
+            Transform root = c.Find(c.Props, "TripoProp_Root");
+            int groups = 0;
+            foreach (Transform batch in root)
+            {
+                if (!batch.name.StartsWith("TripoProp_Batch_", StringComparison.Ordinal)) continue;
+                var group = batch.GetComponent<LODGroup>();
+                if (group == null) continue;
+                float[] heights = batch.name.Contains("_Straw_") ? StrawPropLods : SolidPropLods;
+                var lods = group.GetLODs();
+                if (lods.Length != heights.Length) continue;
+                for (int i = 0; i < lods.Length; i++) lods[i].screenRelativeTransitionHeight = heights[i];
+                group.SetLODs(lods);
+                groups++;
+            }
+            c.Report.Add($"Tripo prop LODs: {groups} batches, solid {string.Join("/", SolidPropLods)}, straw {string.Join("/", StrawPropLods)} " +
+                         "(was 0.71/0.28/0.135 and 0.35/0.22/0.09).");
         }
 
         // Сетка стебля в мешах чанка: подряд идущие вершины, кольцо за кольцом (sides + 1 вершин в кольце, последняя — шов).
@@ -1531,14 +1561,16 @@ namespace ShadowTan.EditorTools
         }
 
         static readonly StemGrid NearGrid = new StemGrid(42, 180, 7); // LOD1: 6 граней × 5 колец
-        static readonly StemGrid FarGrid = new StemGrid(15, 48, 5);   // LOD2: 4 грани × 2 кольца
 
-        static int ShadowProxies(Context c, out long nearTris, out long farTris, out int keptStems, out int allStems)
+        const string ShadowCasterSuffix = "_ShadowCaster";
+
+        static int ShadowProxies(Context c, out long tris, out int keptStems, out int allStems)
         {
             EnsureFolder($"{Folder}/Shadow");
-            nearTris = farTris = 0;
+            tris = 0;
             keptStems = allStems = 0;
             int chunks = 0;
+            var keep = new HashSet<string>(StringComparer.Ordinal);
             foreach (Transform chunk in c.Forest)
             {
                 if (!chunk.name.StartsWith("ForestBake_Chunk_", StringComparison.Ordinal)) continue;
@@ -1547,41 +1579,43 @@ namespace ShadowTan.EditorTools
                 if (group == null || lod.Any(t => t == null)) continue;
                 var renderers = lod.Select(t => t.GetComponent<MeshRenderer>()).ToArray();
 
-                // Прежний прокси (только LOD0, прореженный по рядам) заменяется парой общих прокси.
-                Transform old = chunk.Find(chunk.name + "_Shadow");
-                if (old != null) Object.DestroyImmediate(old.gameObject);
-
-                MeshRenderer Proxy(string suffix, Transform source, StemGrid grid, out int kept, out int total, ref long tris)
+                // Прежние прокси (LOD0-прокси сборщика, ближний/дальний первой версии шага) заменяются одним общим.
+                foreach (string stale in new[] { "_Shadow", "_ShadowNear", "_ShadowFar" })
                 {
-                    string name = chunk.name + suffix;
-                    Mesh mesh = SaveOwnMesh($"{Folder}/Shadow/{name}.asset", StemProxy(source.GetComponent<MeshFilter>().sharedMesh, grid, out kept, out total));
-                    var renderer = Render(Node(chunk, name, source.position), mesh, new[] { source.GetComponent<MeshRenderer>().sharedMaterials[0] },
-                        ShadowCastingMode.ShadowsOnly);
-                    renderer.receiveShadows = false;
-                    tris += mesh.triangles.Length / 3;
-                    return renderer;
+                    Transform old = chunk.Find(chunk.name + stale);
+                    if (old != null) Object.DestroyImmediate(old.gameObject);
                 }
 
-                var near = Proxy("_ShadowNear", lod[1], NearGrid, out int kept1, out int total1, ref nearTris);
-                var far = Proxy("_ShadowFar", lod[2], FarGrid, out _, out _, ref farTris);
-                keptStems += kept1;
-                allStems += total1;
+                string name = chunk.name + ShadowCasterSuffix;
+                string path = $"{Folder}/Shadow/{name}.asset";
+                keep.Add(path);
+                Mesh mesh = SaveOwnMesh(path, StemProxy(lod[1].GetComponent<MeshFilter>().sharedMesh, NearGrid, ShadowStemWidth, out int kept, out int total));
+                var proxy = Render(Node(chunk, name, lod[1].position), mesh, new[] { renderers[1].sharedMaterials[0] }, ShadowCastingMode.ShadowsOnly);
+                proxy.receiveShadows = false;
+                tris += mesh.triangles.Length / 3;
+                keptStems += kept;
+                allStems += total;
 
                 var lods = group.GetLODs();
-                lods[0].renderers = new Renderer[] { renderers[0], near };
-                lods[1].renderers = new Renderer[] { renderers[1], near };
-                lods[2].renderers = new Renderer[] { renderers[2], far };
+                for (int i = 0; i < lods.Length && i < renderers.Length; i++)
+                    lods[i].renderers = new Renderer[] { renderers[i], proxy };
                 group.SetLODs(lods);
                 group.RecalculateBounds();
                 chunks++;
+            }
+
+            foreach (string guid in AssetDatabase.FindAssets("t:Mesh", new[] { $"{Folder}/Shadow" }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!keep.Contains(path)) AssetDatabase.DeleteAsset(path);
             }
             return chunks;
         }
 
         // Стебли LOD-меша без листьев (подсетка 0; подсетка 1 — карточки листьев): отбор доли ShadowStemKeep по положению
-        // основания (одно правило для LOD1 и LOD2 — тень не меняется при смене LOD) и расширение стебля вокруг его оси.
+        // основания и расширение стебля вокруг его оси.
         // Меш нестандартной формы берётся как есть.
-        static Mesh StemProxy(Mesh source, StemGrid grid, out int kept, out int total)
+        static Mesh StemProxy(Mesh source, StemGrid grid, float width, out int kept, out int total)
         {
             int[] triangles = source.GetTriangles(0);
             Vector3[] vertices = source.vertices, normals = source.normals;
@@ -1633,7 +1667,7 @@ namespace ShadowTan.EditorTools
                         {
                             int v = ascending[ring + k];
                             map[v] = positions.Count;
-                            positions.Add(center + (vertices[v] - center) * ShadowStemWidth);
+                            positions.Add(center + (vertices[v] - center) * width);
                             outNormals.Add(normals[v]);
                             outUv.Add(uv[v]);
                         }

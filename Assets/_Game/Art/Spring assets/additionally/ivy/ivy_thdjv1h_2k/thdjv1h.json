@@ -1,0 +1,533 @@
+{
+  "assetCategories": {
+    "decal": {
+      "vegetation": {
+        "vine": {}
+      }
+    }
+  },
+  "averageColor": "#526021",
+  "categories": [
+    "atlas",
+    "debris",
+    "nature"
+  ],
+  "comp_version": 1,
+  "description": "",
+  "displacementBias": 0.514637,
+  "displacementCalibrationAccuracy": 0.88397,
+  "displacementScale": 1.603832,
+  "environment": {
+    "biome": "undefined",
+    "region": "undefined"
+  },
+  "highest_available_res": 16384,
+  "id": "thdjv1h",
+  "json": {
+    "contentLength": 11314,
+    "uri": "thdjv1h.json"
+  },
+  "maps": [
+    {
+      "averageColor": "#CECECE",
+      "bitDepth": 32,
+      "colorSpace": "sRGB",
+      "contentLength": 183193721,
+      "maxIntensity": 244,
+      "mimeType": "image/x-exr",
+      "minIntensity": 175,
+      "name": "AO",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "ao",
+      "uri": "thdjv1h_8K_AO.exr"
+    },
+    {
+      "averageColor": "#CECECE",
+      "bitDepth": 8,
+      "colorSpace": "sRGB",
+      "contentLength": 16574243,
+      "maxIntensity": 244,
+      "mimeType": "image/jpeg",
+      "minIntensity": 175,
+      "name": "AO",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "ao",
+      "uri": "thdjv1h_8K_AO.jpg"
+    },
+    {
+      "averageColor": "#526021",
+      "bitDepth": 16,
+      "colorSpace": "sRGB",
+      "contentLength": 599729470,
+      "maxIntensity": 172,
+      "mimeType": "image/x-exr",
+      "minIntensity": 23,
+      "name": "Basecolor",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "basecolor",
+      "uri": "thdjv1h_8K_Basecolor.exr"
+    },
+    {
+      "averageColor": "#526021",
+      "bitDepth": 8,
+      "colorSpace": "sRGB",
+      "contentLength": 24933927,
+      "maxIntensity": 172,
+      "mimeType": "image/jpeg",
+      "minIntensity": 23,
+      "name": "Basecolor",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "basecolor",
+      "uri": "thdjv1h_8K_Basecolor.jpg"
+    },
+    {
+      "averageColor": "#808080",
+      "bitDepth": 32,
+      "colorSpace": "Linear",
+      "contentLength": 184024667,
+      "maxIntensity": 255,
+      "mimeType": "image/x-exr",
+      "minIntensity": 0,
+      "name": "Bump",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "bump",
+      "uri": "thdjv1h_8K_Bump.exr"
+    },
+    {
+      "averageColor": "#808080",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 9273592,
+      "maxIntensity": 255,
+      "mimeType": "image/jpeg",
+      "minIntensity": 0,
+      "name": "Bump",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "bump",
+      "uri": "thdjv1h_8K_Bump.jpg"
+    },
+    {
+      "averageColor": "#DCDCDC",
+      "bitDepth": 32,
+      "colorSpace": "sRGB",
+      "contentLength": 181887959,
+      "maxIntensity": 251,
+      "mimeType": "image/x-exr",
+      "minIntensity": 193,
+      "name": "Cavity",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "cavity",
+      "uri": "thdjv1h_8K_Cavity.exr"
+    },
+    {
+      "averageColor": "#DCDCDC",
+      "bitDepth": 8,
+      "colorSpace": "sRGB",
+      "contentLength": 15523394,
+      "maxIntensity": 251,
+      "mimeType": "image/jpeg",
+      "minIntensity": 193,
+      "name": "Cavity",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "cavity",
+      "uri": "thdjv1h_8K_Cavity.jpg"
+    },
+    {
+      "averageColor": "#353535",
+      "bitDepth": 32,
+      "colorSpace": "Linear",
+      "contentLength": 198791841,
+      "maxIntensity": 93,
+      "mimeType": "image/x-exr",
+      "minIntensity": 0,
+      "name": "Gloss",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "gloss",
+      "uri": "thdjv1h_8K_Gloss.exr"
+    },
+    {
+      "averageColor": "#353535",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 18494703,
+      "maxIntensity": 93,
+      "mimeType": "image/jpeg",
+      "minIntensity": 0,
+      "name": "Gloss",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "gloss",
+      "uri": "thdjv1h_8K_Gloss.jpg"
+    },
+    {
+      "averageColor": "#7E7BEC",
+      "bitDepth": 16,
+      "colorSpace": "Linear",
+      "contentLength": 560727857,
+      "maxIntensity": 222,
+      "mimeType": "image/x-exr",
+      "minIntensity": 51,
+      "name": "Normal",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "normal",
+      "uri": "thdjv1h_8K_Normal.exr"
+    },
+    {
+      "averageColor": "#7E7BEC",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 45162120,
+      "maxIntensity": 222,
+      "mimeType": "image/jpeg",
+      "minIntensity": 51,
+      "name": "Normal",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "normal",
+      "uri": "thdjv1h_8K_Normal.jpg"
+    },
+    {
+      "averageColor": "#4F4F4F",
+      "bitDepth": 32,
+      "colorSpace": "Linear",
+      "contentLength": 24601176,
+      "maxIntensity": 255,
+      "mimeType": "image/x-exr",
+      "minIntensity": 0,
+      "name": "Opacity",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "opacity",
+      "uri": "thdjv1h_8K_Opacity.exr"
+    },
+    {
+      "averageColor": "#4F4F4F",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 5919235,
+      "maxIntensity": 255,
+      "mimeType": "image/jpeg",
+      "minIntensity": 0,
+      "name": "Opacity",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "opacity",
+      "uri": "thdjv1h_8K_Opacity.jpg"
+    },
+    {
+      "averageColor": "#CACACA",
+      "bitDepth": 32,
+      "colorSpace": "Linear",
+      "contentLength": 184972251,
+      "maxIntensity": 255,
+      "mimeType": "image/x-exr",
+      "minIntensity": 162,
+      "name": "Roughness",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "roughness",
+      "uri": "thdjv1h_8K_Roughness.exr"
+    },
+    {
+      "averageColor": "#CACACA",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 17961036,
+      "maxIntensity": 255,
+      "mimeType": "image/jpeg",
+      "minIntensity": 162,
+      "name": "Roughness",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "roughness",
+      "uri": "thdjv1h_8K_Roughness.jpg"
+    },
+    {
+      "averageColor": "#303030",
+      "bitDepth": 16,
+      "colorSpace": "sRGB",
+      "contentLength": 542038565,
+      "maxIntensity": 42.46,
+      "mimeType": "image/x-exr",
+      "minIntensity": 55.22,
+      "name": "Specular",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "specular",
+      "uri": "thdjv1h_8K_Specular.exr"
+    },
+    {
+      "averageColor": "#303030",
+      "bitDepth": 8,
+      "colorSpace": "sRGB",
+      "contentLength": 9364726,
+      "maxIntensity": 42.46,
+      "mimeType": "image/jpeg",
+      "minIntensity": 55.22,
+      "name": "Specular",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "specular",
+      "uri": "thdjv1h_8K_Specular.jpg"
+    }
+  ],
+  "meta": [
+    {
+      "key": "scanArea",
+      "name": "Scan Area",
+      "value": "2x2 m"
+    },
+    {
+      "key": "height",
+      "name": "Height",
+      "value": "0.034 m"
+    },
+    {
+      "key": "tileable",
+      "name": "Tileable",
+      "value": true
+    },
+    {
+      "key": "texelDensity",
+      "name": "Texel Density",
+      "value": "8192 px/m"
+    },
+    {
+      "key": "calibration",
+      "name": "Calibration",
+      "value": "GretagMacbeth ColorChecker Color Rendition Chart"
+    },
+    {
+      "key": "scanner",
+      "name": "Scanner",
+      "value": "MKX"
+    }
+  ],
+  "models": [],
+  "name": "Ivy",
+  "pack": null,
+  "physicalSize": null,
+  "points": 1,
+  "previews": {
+    "images": [
+      {
+        "contentLength": 185743,
+        "resolution": "360x360",
+        "tags": [
+          "thumb"
+        ],
+        "uri": "thdjv1h_Grid_360.png"
+      },
+      {
+        "contentLength": 246709,
+        "resolution": "420x420",
+        "tags": [
+          "thumb"
+        ],
+        "uri": "thdjv1h_Grid_420.png"
+      },
+      {
+        "contentLength": 673037,
+        "resolution": "720x720",
+        "tags": [
+          "thumb",
+          "retina"
+        ],
+        "uri": "thdjv1h_Grid_720.png"
+      },
+      {
+        "contentLength": 895054,
+        "resolution": "840x840",
+        "tags": [
+          "thumb",
+          "retina"
+        ],
+        "uri": "thdjv1h_Grid_840.png"
+      },
+      {
+        "contentLength": 2461294,
+        "resolution": "1440x768",
+        "tags": [
+          "preview",
+          "clay"
+        ],
+        "uri": "thdjv1h_PopupClay_1440.png"
+      },
+      {
+        "contentLength": 4492201,
+        "resolution": "1920x1080",
+        "tags": [
+          "preview",
+          "clay"
+        ],
+        "uri": "thdjv1h_PopupClay_1920.png"
+      },
+      {
+        "contentLength": 9441696,
+        "resolution": "2880x1536",
+        "tags": [
+          "preview",
+          "clay",
+          "retina"
+        ],
+        "uri": "thdjv1h_PopupClay_2880.png"
+      },
+      {
+        "contentLength": 16977947,
+        "resolution": "3840x2160",
+        "tags": [
+          "preview",
+          "clay",
+          "retina"
+        ],
+        "uri": "thdjv1h_PopupClay_3840.png"
+      },
+      {
+        "contentLength": 2391345,
+        "resolution": "1440x768",
+        "tags": [
+          "preview"
+        ],
+        "uri": "thdjv1h_Popup_1440.png"
+      },
+      {
+        "contentLength": 4379373,
+        "resolution": "1920x1080",
+        "tags": [
+          "preview"
+        ],
+        "uri": "thdjv1h_Popup_1920.png"
+      },
+      {
+        "contentLength": 9190033,
+        "resolution": "2880x1536",
+        "tags": [
+          "preview",
+          "retina"
+        ],
+        "uri": "thdjv1h_Popup_2880.png"
+      },
+      {
+        "contentLength": 16870114,
+        "resolution": "3840x2160",
+        "tags": [
+          "preview",
+          "retina"
+        ],
+        "uri": "thdjv1h_Popup_3840.png"
+      }
+    ],
+    "relativeSize": "1x1",
+    "scaleReferences": []
+  },
+  "process_date": "2024-04-17 09:45:07",
+  "properties": [],
+  "referencePreviews": {
+    "maps": [],
+    "models": []
+  },
+  "references": [],
+  "revised": false,
+  "revision": 0,
+  "semanticTags": {
+    "3d_mesh": [],
+    "architectural_style": {},
+    "asset_type": "decal",
+    "city": [],
+    "contains": [
+      "leaves",
+      "stems",
+      "branch"
+    ],
+    "descriptive": [
+      "healthy",
+      " creeper"
+    ],
+    "environment": [
+      "grassland biome",
+      "forest biome",
+      "urban",
+      "tropical jungle biome"
+    ],
+    "industry": [
+      "archviz",
+      "games",
+      "VFX"
+    ],
+    "interior_exterior": [],
+    "latin_name": "Hedera",
+    "locations": {
+      "Global": {
+        "Global": {}
+      }
+    },
+    "maxSize": 2,
+    "minSize": 2,
+    "name": "Ivy",
+    "orientation": [],
+    "resolution": 16384,
+    "state": [
+      "new"
+    ],
+    "subject_matter": "nature",
+    "theme": [
+      "houseplant",
+      " vine",
+      " wall"
+    ]
+  },
+  "tags": [
+    "decal",
+    "hedera canariensis",
+    "vine",
+    "creeper",
+    "archviz"
+  ],
+  "texelDensity": 8192,
+  "texture_type": "basic",
+  "ue_plugin_archives": [
+    {
+      "contentLength": 179184898,
+      "gltfVersion": "2.0",
+      "tier": 0,
+      "type": "gltf",
+      "uri": "ue_plugin_archives/tier_0/thdjv1h_tier_0.zip",
+      "version": 1
+    },
+    {
+      "contentLength": 53716264,
+      "gltfVersion": "2.0",
+      "tier": 1,
+      "type": "gltf",
+      "uri": "ue_plugin_archives/tier_1/thdjv1h_tier_1.zip",
+      "version": 1
+    },
+    {
+      "contentLength": 15519916,
+      "gltfVersion": "2.0",
+      "tier": 2,
+      "type": "gltf",
+      "uri": "ue_plugin_archives/tier_2/thdjv1h_tier_2.zip",
+      "version": 1
+    },
+    {
+      "contentLength": 2777676,
+      "gltfVersion": "2.0",
+      "tier": 3,
+      "type": "gltf",
+      "uri": "ue_plugin_archives/tier_3/thdjv1h_tier_3.zip",
+      "version": 1
+    }
+  ],
+  "version": 2
+}

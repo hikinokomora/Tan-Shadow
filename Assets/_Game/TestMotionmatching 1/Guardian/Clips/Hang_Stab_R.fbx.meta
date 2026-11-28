@@ -34,8 +34,8 @@ ModelImporter:
       name: Stab
       takeName: Hang_Stab_R
       internalID: -8986912519441628053
-      firstFrame: 1
-      lastFrame: 55
+      firstFrame: 154
+      lastFrame: 235
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

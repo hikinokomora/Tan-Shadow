@@ -1,0 +1,450 @@
+{
+    "averageColor": "#808080",
+    "categories": [
+        "atlas",
+        "plant",
+        "flower"
+    ],
+    "description": "",
+    "environment": {
+        "biome": "undefined",
+        "region": "South West Australia"
+    },
+    "id": "ojqwbaoh2",
+    "json": {
+        "uri": "ojqwbaoh2.json"
+    },
+    "meta": [
+        {
+            "key": "scanArea",
+            "name": "Scan Area",
+            "value": "0.25x0.25 m"
+        },
+        {
+            "key": "height",
+            "name": "Height",
+            "value": "0.003 m"
+        },
+        {
+            "key": "tileable",
+            "name": "Tileable",
+            "value": false
+        },
+        {
+            "key": "texelDensity",
+            "name": "Texel Density",
+            "value": "16384 px/m"
+        },
+        {
+            "key": "calibration",
+            "name": "Calibration",
+            "value": "X-Rite ColorChecker Classic"
+        },
+        {
+            "key": "scanner",
+            "name": "Scanner",
+            "value": "AUM-MKII-Stable-V2-Yellow"
+        }
+    ],
+    "name": "Orchid",
+    "points": 1,
+    "previews": {
+        "images": [
+            {
+                "contentLength": 676260,
+                "resolution": "840x840",
+                "uri": "ojqwbaoh2_Grid_840.png",
+                "tags": [
+                    "thumb",
+                    "retina"
+                ]
+            },
+            {
+                "contentLength": 2600360,
+                "resolution": "1760x1760",
+                "uri": "ojqwbaoh2_Popup_1760.png",
+                "tags": [
+                    "preview",
+                    "retina"
+                ]
+            }
+        ],
+        "relativeSize": "1x1"
+    },
+    "properties": [],
+    "semanticTags": {
+        "subject_matter": "nature",
+        "name": "Orchid",
+        "latin_name": "Orchidaceae",
+        "asset_type": "atlas",
+        "contains": [
+            "flower",
+            "moth-orchids",
+            "phalaenopsis",
+            "broadleaf"
+        ],
+        "country": "Australia",
+        "region": "Oceania",
+        "color": [
+            "Purple",
+            "Pink",
+            "Green"
+        ],
+        "locations": {
+            "Oceania": {
+                "Australia": {}
+            }
+        },
+        "maxSize": 0.25,
+        "minSize": 0.25,
+        "theme": [
+            "houseplants",
+            "landscaping",
+            "forests",
+            "tropical",
+            "subtropical",
+            "temperate",
+            "grasslands"
+        ],
+        "descriptive": [
+            "exotic",
+            "flowering",
+            "monopodial",
+            "grown"
+        ],
+        "environment": [
+            "grassland biome",
+            "forest biome"
+        ],
+        "interior_exterior": [
+            "exterior"
+        ],
+        "state": [
+            "old"
+        ],
+        "industry": [
+            "archviz",
+            "games",
+            "VFX"
+        ],
+        "architectural_style": {},
+        "resolution": 4096
+    },
+    "tags": [
+        "purple",
+        "pink",
+        "green",
+        "brown",
+        "flower",
+        "house plant",
+        "exotic",
+        "tropical"
+    ],
+    "version": 2,
+    "maps": [
+        {
+            "averageColor": "#6C6C6C",
+            "colorSpace": "Linear",
+            "maxIntensity": 255,
+            "minIntensity": 0,
+            "name": "Opacity",
+            "type": "opacity",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 32,
+            "mimeType": "image/x-exr",
+            "uri": "ojqwbaoh2_4K_Opacity.exr"
+        },
+        {
+            "averageColor": "#6C6C6C",
+            "colorSpace": "Linear",
+            "maxIntensity": 255,
+            "minIntensity": 0,
+            "name": "Opacity",
+            "type": "opacity",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 8,
+            "mimeType": "image/jpeg",
+            "uri": "ojqwbaoh2_4K_Opacity.jpg"
+        },
+        {
+            "averageColor": "#8180FF",
+            "colorSpace": "Linear",
+            "maxIntensity": 161,
+            "minIntensity": 125,
+            "name": "Normal",
+            "type": "normal",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 16,
+            "mimeType": "image/x-exr",
+            "uri": "ojqwbaoh2_4K_Normal.exr"
+        },
+        {
+            "averageColor": "#8180FF",
+            "colorSpace": "Linear",
+            "maxIntensity": 161,
+            "minIntensity": 125,
+            "name": "Normal",
+            "type": "normal",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 8,
+            "mimeType": "image/jpeg",
+            "uri": "ojqwbaoh2_4K_Normal.jpg"
+        },
+        {
+            "averageColor": "#808080",
+            "colorSpace": "Linear",
+            "maxIntensity": 255,
+            "minIntensity": 0,
+            "name": "Bump",
+            "type": "bump",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 32,
+            "mimeType": "image/x-exr",
+            "uri": "ojqwbaoh2_4K_Bump.exr"
+        },
+        {
+            "averageColor": "#808080",
+            "colorSpace": "Linear",
+            "maxIntensity": 255,
+            "minIntensity": 0,
+            "name": "Bump",
+            "type": "bump",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 8,
+            "mimeType": "image/jpeg",
+            "uri": "ojqwbaoh2_4K_Bump.jpg"
+        },
+        {
+            "averageColor": "#1F1F1F",
+            "colorSpace": "Linear",
+            "maxIntensity": 58,
+            "minIntensity": 0,
+            "name": "Gloss",
+            "type": "gloss",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 32,
+            "mimeType": "image/x-exr",
+            "uri": "ojqwbaoh2_4K_Gloss.exr"
+        },
+        {
+            "averageColor": "#1F1F1F",
+            "colorSpace": "Linear",
+            "maxIntensity": 58,
+            "minIntensity": 0,
+            "name": "Gloss",
+            "type": "gloss",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 8,
+            "mimeType": "image/jpeg",
+            "uri": "ojqwbaoh2_4K_Gloss.jpg"
+        },
+        {
+            "averageColor": "#808080",
+            "colorSpace": "Linear",
+            "maxIntensity": 134,
+            "minIntensity": 120,
+            "name": "Displacement",
+            "type": "displacement",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 32,
+            "mimeType": "image/x-exr",
+            "uri": "ojqwbaoh2_4K_Displacement.exr"
+        },
+        {
+            "averageColor": "#808080",
+            "colorSpace": "Linear",
+            "maxIntensity": 134,
+            "minIntensity": 120,
+            "name": "Displacement",
+            "type": "displacement",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 8,
+            "mimeType": "image/jpeg",
+            "uri": "ojqwbaoh2_4K_Displacement.jpg"
+        },
+        {
+            "averageColor": "#FEFEFE",
+            "colorSpace": "sRGB",
+            "maxIntensity": 255,
+            "minIntensity": 241,
+            "name": "Ao",
+            "type": "ao",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 32,
+            "mimeType": "image/x-exr",
+            "uri": "ojqwbaoh2_4K_AO.exr"
+        },
+        {
+            "averageColor": "#FEFEFE",
+            "colorSpace": "sRGB",
+            "maxIntensity": 255,
+            "minIntensity": 241,
+            "name": "Ao",
+            "type": "ao",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 8,
+            "mimeType": "image/jpeg",
+            "uri": "ojqwbaoh2_4K_AO.jpg"
+        },
+        {
+            "averageColor": "#E0E0E0",
+            "colorSpace": "Linear",
+            "maxIntensity": 255,
+            "minIntensity": 197,
+            "name": "Roughness",
+            "type": "roughness",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 32,
+            "mimeType": "image/x-exr",
+            "uri": "ojqwbaoh2_4K_Roughness.exr"
+        },
+        {
+            "averageColor": "#E0E0E0",
+            "colorSpace": "Linear",
+            "maxIntensity": 255,
+            "minIntensity": 197,
+            "name": "Roughness",
+            "type": "roughness",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 8,
+            "mimeType": "image/jpeg",
+            "uri": "ojqwbaoh2_4K_Roughness.jpg"
+        },
+        {
+            "averageColor": "#F3F3F3",
+            "colorSpace": "sRGB",
+            "maxIntensity": 255,
+            "minIntensity": 220,
+            "name": "Cavity",
+            "type": "cavity",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 32,
+            "mimeType": "image/x-exr",
+            "uri": "ojqwbaoh2_4K_Cavity.exr"
+        },
+        {
+            "averageColor": "#F3F3F3",
+            "colorSpace": "sRGB",
+            "maxIntensity": 255,
+            "minIntensity": 220,
+            "name": "Cavity",
+            "type": "cavity",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 8,
+            "mimeType": "image/jpeg",
+            "uri": "ojqwbaoh2_4K_Cavity.jpg"
+        },
+        {
+            "averageColor": "#353535",
+            "colorSpace": "sRGB",
+            "maxIntensity": 48.4,
+            "minIntensity": 56.1,
+            "name": "Specular",
+            "type": "specular",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 16,
+            "mimeType": "image/x-exr",
+            "uri": "ojqwbaoh2_4K_Specular.exr"
+        },
+        {
+            "averageColor": "#353535",
+            "colorSpace": "sRGB",
+            "maxIntensity": 48.4,
+            "minIntensity": 56.1,
+            "name": "Specular",
+            "type": "specular",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 8,
+            "mimeType": "image/jpeg",
+            "uri": "ojqwbaoh2_4K_Specular.jpg"
+        },
+        {
+            "averageColor": "#9E80A4",
+            "colorSpace": "sRGB",
+            "maxIntensity": 226,
+            "minIntensity": 49,
+            "name": "Translucency",
+            "type": "translucency",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 16,
+            "mimeType": "image/x-exr",
+            "uri": "ojqwbaoh2_4K_Translucency.exr"
+        },
+        {
+            "averageColor": "#9E80A4",
+            "colorSpace": "sRGB",
+            "maxIntensity": 226,
+            "minIntensity": 49,
+            "name": "Translucency",
+            "type": "translucency",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 8,
+            "mimeType": "image/jpeg",
+            "uri": "ojqwbaoh2_4K_Translucency.jpg"
+        },
+        {
+            "averageColor": "#C7ADC3",
+            "colorSpace": "sRGB",
+            "maxIntensity": 222,
+            "minIntensity": 116,
+            "name": "Albedo",
+            "type": "albedo",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 16,
+            "mimeType": "image/x-exr",
+            "uri": "ojqwbaoh2_4K_Albedo.exr"
+        },
+        {
+            "averageColor": "#C7ADC3",
+            "colorSpace": "sRGB",
+            "maxIntensity": 222,
+            "minIntensity": 116,
+            "name": "Albedo",
+            "type": "albedo",
+            "physicalSize": "0.25x0.25",
+            "resolution": "4096x4096",
+            "bitDepth": 8,
+            "mimeType": "image/jpeg",
+            "uri": "ojqwbaoh2_4K_Albedo.jpg"
+        }
+    ],
+    "texelDensity": 16384,
+    "physicalSize": "0.25x0.25",
+    "displacementScale": 0.098474,
+    "displacementBias": 0.626429,
+    "displacementCalibrationAccuracy": 0.998173,
+    "process_date": "2024-04-17 22:04:12",
+    "texture_type": "basic",
+    "highest_available_res": 4096,
+    "models": [],
+    "assetCategories": {
+        "atlas": {
+            "plant": {
+                "flower": {}
+            }
+        }
+    },
+    "pack": null,
+    "comp_version": 1
+}

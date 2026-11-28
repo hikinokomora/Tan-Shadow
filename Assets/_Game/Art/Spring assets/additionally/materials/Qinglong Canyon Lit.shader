@@ -11,6 +11,14 @@ Shader "Tan Shadow/Qinglong Canyon Lit"
         [MainColor] _BaseColor("BaseColor", Color) = (1,1,1,1)
         [MainTexture] _BaseColorMap("BaseColorMap", 2D) = "white" {}
 
+        [HideInInspector] _QinglongMossColor("Moss Base Color", 2D) = "white" {}
+        [HideInInspector] _QinglongMossNormal("Moss Normal", 2D) = "bump" {}
+        [HideInInspector] _QinglongMossMask("Moss Mask", 2D) = "white" {}
+        [HideInInspector] _QinglongMossFade("Moss Height Range", Vector) = (0.36, 1.32, 0, 0)
+        [HideInInspector] _QinglongMossTint("Moss Tint", Color) = (1, 1, 1, 1)
+
+        [HideInInspector] _QinglongPlantSettings("Plant Sway", Vector) = (0.05, 0.8, 0.10, 0)
+        [HideInInspector] _SpringLeafGreen("Dark foliage color correction", Float) = 0
         _Metallic("_Metallic", Range(0.0, 1.0)) = 0
         _Smoothness("Smoothness", Range(0.0, 1.0)) = 0.5
         _MaskMap("MaskMap", 2D) = "white" {}
@@ -225,7 +233,15 @@ Shader "Tan Shadow/Qinglong Canyon Lit"
 
     HLSLINCLUDE
 
-    #pragma shader_feature_local _QINGLONG_GROUND
+    #pragma shader_feature_local _ _QINGLONG_GROUND _QINGLONG_GRASS _QINGLONG_FOLIAGE
+
+    #if defined(_QINGLONG_FOLIAGE)
+        #define ATTRIBUTES_NEED_COLOR
+    #endif
+
+    #if defined(_QINGLONG_GRASS)
+        #define ATTRIBUTES_NEED_TEXCOORD0
+    #endif
 
     #pragma target 4.5
     //#pragma enable_d3d11_debug_symbols
@@ -338,6 +354,7 @@ Shader "Tan Shadow/Qinglong Canyon Lit"
 
     // #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/Lit.cs.hlsl"
     #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitProperties.hlsl"
+    float4 _QinglongPlantSettings;
 
     // TODO:
     // Currently, Lit.hlsl and LitData.hlsl are included for every pass. Split Lit.hlsl in two:

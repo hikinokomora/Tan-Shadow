@@ -9,6 +9,12 @@ namespace TanShadow.Spring
         public Transform player;
         float yaw, pitch = 12f;
 
+        public void Face(float heading)
+        {
+            yaw = heading;
+            pitch = 12f;
+        }
+
         void Start()
         {
             yaw = player.eulerAngles.y;

@@ -144,6 +144,10 @@ void GenerateLayerTexCoordBasisTB(FragInputs input, inout LayerTexCoord layerTex
 #endif
 #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitDataIndividualLayer.hlsl"
 #include "QinglongSurface.hlsl"
+#if !defined(_QINGLONG_GRASS)
+#include "Assets/_Game/Art/Materials/SpringStyle/SpringEnvironmentStyle.hlsl"
+float _SpringLeafGreen;
+#endif
 
 // This maybe call directly by tessellation (domain) shader, thus all part regarding surface gradient must be done
 // in function with FragInputs input as parameters
@@ -288,6 +292,24 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     #endif
 #endif
 
+    #if !defined(_QINGLONG_GRASS)
+    surfaceData.baseColor = SpringStyleCreases(SpringStyleColor(surfaceData.baseColor), surfaceData.ambientOcclusion);
+    float leafLift = 0.0;
+    if (_SpringLeafGreen > 0.0)
+    {
+        float3 leaf = surfaceData.baseColor;
+        float darkness = 1.0 - smoothstep(0.035, 0.21, SpringStyleLuma(leaf));
+        float floral = smoothstep(0.035, 0.13, max(leaf.r, leaf.b) - leaf.g);
+        leafLift = darkness * (1.0 - floral) * _SpringLeafGreen;
+        surfaceData.baseColor = lerp(leaf, max(leaf, float3(0.065, 0.20, 0.034)), leafLift);
+    }
+    float springStyle = SpringStyleStrength();
+    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, surfaceData.geomNormalWS,
+                                           springStyle * (1.0 - _SpringStyleShape.y)));
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness,
+        min(surfaceData.perceptualSmoothness, 0.13), springStyle * _SpringStyleTones.w);
+    #endif
+
     // Use bent normal to sample GI if available
 #ifdef _BENTNORMALMAP
     GetNormalWS(input, bentNormalTS, bentNormalWS, doubleSidedConstants);
@@ -334,6 +356,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 
     // Caution: surfaceData must be fully initialize before calling GetBuiltinData
     GetBuiltinData(input, V, posInput, surfaceData, alpha, bentNormalWS, depthOffset, layerTexCoord.base, builtinData);
+    #if !defined(_QINGLONG_GRASS)
+    builtinData.emissiveColor += leafLift * float3(1.6, 5.0, .85);
+    #endif
 
 #ifdef _ALPHATEST_ON
     // Used for sharpening by alpha to mask
@@ -343,6 +368,16 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     RAY_TRACING_OPTIONAL_ALPHA_TEST_PASS
 }
 #if !defined(SHADER_STAGE_RAY_TRACING)
+    #if defined(_QINGLONG_GRASS) || defined(_QINGLONG_FOLIAGE)
+        #define ApplyVertexModification QinglongLitVertexModification
+    #endif
     #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitDataMeshModification.hlsl"
+    #if defined(_QINGLONG_GRASS)
+        #undef ApplyVertexModification
+        #include "QinglongGrassWind.hlsl"
+    #elif defined(_QINGLONG_FOLIAGE)
+        #undef ApplyVertexModification
+        #include "QinglongFoliageWind.hlsl"
+    #endif
 #endif
 #endif // #ifndef LAYERED_LIT_SHADER

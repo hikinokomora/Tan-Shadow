@@ -220,6 +220,7 @@ namespace TanShadow.MotionMatchingLab.Editor
                 MotionLabGuardian.Clip.Stab => "Hang_Stab_R",
                 MotionLabGuardian.Clip.Dive => "Dive_Forward",
                 MotionLabGuardian.Clip.Rise => "Get_Up",
+                MotionLabGuardian.Clip.PalmUp => "Palm_Up_Gesture",
                 _ => clip.ToString()
             };
             return $"{Folder}/Clips/{file}.fbx";

@@ -22,6 +22,8 @@ namespace ShadowTan.Narrative
         [Header("Точка-сердцебиение в правом нижнем углу")]
         [Min(0f)] public float dotDelay = 0.45f;
         [Min(0f)] public float dotFadeIn = 0.25f;
+        [Tooltip("Точка плавно гаснет, когда загрузка закончилась, с")]
+        [ShadowTan.Core.Data.Tbd, Min(0f)] public float dotFadeOut = 0.3f;
         [Range(30, 180)] public float heartRate = 66f;
         [Range(0.1f, 0.6f)] public float secondBeatOffset = 0.3f;
         [Range(0, 1)] public float dotRestAlpha = 0.3f;

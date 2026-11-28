@@ -27,16 +27,37 @@ namespace ShadowTan.Narrative
         private bool covering;
         private bool dotVisible;
         private float shownAt;
+        private float dotHiddenAt;
         private Color dotColor;
         private Kind kind;
+        private bool showDot;
+        private float revealSeconds = -1f;
+
+        // Что показать под заливкой после загрузки, перед тем как она уйдёт (сообщение «голоса звезды»).
+        private IEnumerator pendingHold;
+        private float pendingHoldReveal = -1f;
 
         // Загрузить сцену под заливкой.
-        public static void LoadScene(string sceneName, Kind kind, LoadingCoverConfig config)
+        //   showDot = false — без точки-сердцебиения (выход в меню после финала).
+        //   revealSeconds — своё время исчезновения заливки; меньше нуля — из конфига.
+        public static void LoadScene(string sceneName, Kind kind, LoadingCoverConfig config, bool showDot = true, float revealSeconds = -1f)
         {
             var cover = Ensure(config);
             if (cover.covering) return;
+            cover.showDot = showDot;
+            cover.revealSeconds = revealSeconds;
             cover.Show(kind);
             cover.StartCoroutine(cover.Routine(sceneName));
+        }
+
+        // Вызывается из Awake новой сцены: после загрузки точка гаснет, под заливкой играет routine,
+        // затем заливка уходит за revealSeconds. Если сцену открыли напрямую, заливка с точкой появится сама.
+        public static void HoldBeforeReveal(IEnumerator routine, float revealSeconds, LoadingCoverConfig config)
+        {
+            var cover = Ensure(config);
+            cover.pendingHold = routine;
+            cover.pendingHoldReveal = revealSeconds;
+            if (!cover.covering) CoverCurrentScene(Kind.Yang, config);
         }
 
         // Сцена уже открыта (например, запущена прямо из редактора): просто выдержать заливку.
@@ -44,6 +65,8 @@ namespace ShadowTan.Narrative
         {
             var cover = Ensure(config);
             if (cover.covering) return;
+            cover.showDot = true;
+            cover.revealSeconds = -1f;
             cover.Show(kind);
             cover.StartCoroutine(cover.Routine(null));
         }
@@ -133,10 +156,24 @@ namespace ShadowTan.Narrative
             }
 
             dotVisible = false;
+            dotHiddenAt = Time.unscaledTime;
             UpdateDot();
-            for (float t = 0f; t < config.fadeOutSeconds; t += Time.unscaledDeltaTime)
+            // Сообщение ложится поверх точки, поэтому сначала даём ей погаснуть.
+            if (pendingHold != null)
+                while (Time.unscaledTime - dotHiddenAt < config.dotFadeOut) yield return null;
+
+            float fade = revealSeconds >= 0f ? revealSeconds : config.fadeOutSeconds;
+            if (pendingHold != null)
             {
-                SetAlpha(1f - Mathf.SmoothStep(0f, 1f, t / config.fadeOutSeconds));
+                var hold = pendingHold;
+                pendingHold = null;
+                fade = pendingHoldReveal >= 0f ? pendingHoldReveal : fade;
+                yield return hold;
+            }
+
+            for (float t = 0f; t < fade; t += Time.unscaledDeltaTime)
+            {
+                SetAlpha(1f - Mathf.SmoothStep(0f, 1f, t / fade));
                 yield return null;
             }
             SetAlpha(0f);
@@ -145,11 +182,13 @@ namespace ShadowTan.Narrative
 
         private void Update()
         {
-            if (!covering) return;
-            var c = FillColor(Time.unscaledTime - shownAt);
-            c.a = fill.color.a;
-            fill.color = c;
-            UpdateDot();
+            if (covering)
+            {
+                var c = FillColor(Time.unscaledTime - shownAt);
+                c.a = fill.color.a;
+                fill.color = c;
+            }
+            if (covering || dot.enabled) UpdateDot();
         }
 
         // Серый в момент появления → белый (Yang) или чёрный (Yin) за settleSeconds, со сглаживанием.
@@ -165,14 +204,17 @@ namespace ShadowTan.Narrative
         private void UpdateDot()
         {
             float elapsed = Time.unscaledTime - shownAt;
-            if (!dotVisible || elapsed <= config.dotDelay)
+            float vanish = 1f;
+            if (!dotVisible)
+                vanish = config.dotFadeOut > 0f ? 1f - Mathf.SmoothStep(0f, 1f, (Time.unscaledTime - dotHiddenAt) / config.dotFadeOut) : 0f;
+            if (vanish <= 0f || !showDot || elapsed <= config.dotDelay)
             {
                 dot.enabled = false;
                 return;
             }
 
             dot.enabled = true;
-            float appear = config.dotFadeIn > 0f ? Mathf.SmoothStep(0f, 1f, (elapsed - config.dotDelay) / config.dotFadeIn) : 1f;
+            float appear = vanish * (config.dotFadeIn > 0f ? Mathf.SmoothStep(0f, 1f, (elapsed - config.dotDelay) / config.dotFadeIn) : 1f);
             float beat = Heartbeat(elapsed - config.dotDelay);
 
             // Канвас без скейлера: единицы — пиксели экрана.

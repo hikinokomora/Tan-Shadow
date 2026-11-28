@@ -13,6 +13,12 @@ namespace ShadowTan.Narrative
 
         [Tooltip("Сцена после последнего слайда и после пропуска. Пока заглушка: следующая сцена по порядку.")]
         public string nextScene;
+
+        [Header("Финал")]
+        [Tooltip("Сообщения «голоса звезды» после слайд-шоу (финал игры). Пусто — сразу следующая сцена.")]
+        public List<StarMessage> outroMessages = new List<StarMessage>();
+        [Tooltip("Конфиг экранов сообщений; нужен, только если outroMessages не пуст.")]
+        public StarMessageConfig starMessageConfig;
     }
 
     // Слайд — одна картинка и одна или несколько реплик. Реплики листаются, картинка остаётся.

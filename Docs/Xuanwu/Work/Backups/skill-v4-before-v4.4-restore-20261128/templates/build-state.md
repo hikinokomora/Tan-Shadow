@@ -1,0 +1,13 @@
+# Build state
+- Phase: audit / blockout / slice / expand / QA
+- Unity version / pipeline / scene path / backup path:
+- Existing repo status and changes to preserve:
+- Actual player radius, height, slope, step, roll length, camera:
+- Anchors (world/local) / protected areas / route config:
+- Selected geology and approved asset IDs / prefab GUIDs:
+- Rejected IDs + reason:
+- Completed zones and modified files:
+- Last screenshots (camera pose / FOV / exposure):
+- Baseline / after metrics:
+- QA passed / failed / not run:
+- Blocker / next single action:

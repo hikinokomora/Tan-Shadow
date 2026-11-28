@@ -40,6 +40,19 @@ namespace ShadowTan.Narrative
         public Font captionRuFont;
         public Font captionZhFont;
 
+        // Шрифты с заглушкой из ОС. Ими же пишется «голос звезды» и заглушка главного меню.
+        public Font RuFont() => captionRuFont != null ? captionRuFont : OsFont(ref osRuFont, "Georgia", "Times New Roman", "Arial");
+        public Font ZhFont() => captionZhFont != null ? captionZhFont : OsFont(ref osZhFont, "Microsoft YaHei", "SimHei", "SimSun", "PingFang SC", "Noto Sans CJK SC");
+
+        private static Font osRuFont;
+        private static Font osZhFont;
+
+        private static Font OsFont(ref Font cached, params string[] names)
+        {
+            if (cached == null) cached = Font.CreateDynamicFontFromOSFont(names, 32);
+            return cached;
+        }
+
         [Header("Подсказка пропуска")]
         public string skipHintRu = "Зажмите Backspace, чтобы пропустить…";
         public string skipHintZh = "按住退格键跳过……";

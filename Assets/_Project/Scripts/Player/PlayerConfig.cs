@@ -101,6 +101,32 @@ namespace ShadowTan.Player
         [Tbd("ARCHITECTURE §9.4")]
         public float grabSnapTime = 0.15f;
 
+        [Header("Зацеп: инерция тела (§9.6.8)")]
+        [Tooltip("Масса физического тела героини на время виса, кг")]
+        [Tbd("ARCHITECTURE §9.6.8")]
+        public float hangBodyMass = 55f;
+
+        [Tooltip("Высота центра масс над ступнями, м")]
+        [Tbd("ARCHITECTURE §9.6.8")]
+        public float hangCenterOfMassHeight = 0.95f;
+
+        [Tooltip("Наибольший угол раскачки тела относительно якоря, °")]
+        [Tbd("ARCHITECTURE §9.6.8")]
+        public float hangSwingLimit = 60f;
+
+        [Tooltip("Демпфирование раскачки относительно якоря, Н·м·с/рад")]
+        [Tbd("ARCHITECTURE §9.6.8")]
+        public float hangSwingDamping = 40f;
+
+        [Tooltip("Сопротивление воздуха телу при висе")]
+        [Tbd("ARCHITECTURE §9.6.8")]
+        public float hangAirDrag = 0.1f;
+
+        [Tooltip("Доля скорости тела, которую героиня сохраняет после отцепа (0 — падает отвесно). Вверх не подбрасывает (I-1)")]
+        [Range(0f, 1f)]
+        [Tbd("ARCHITECTURE §9.6.8")]
+        public float hangReleaseVelocityScale = 1f;
+
         [Header("Вонзание")]
         [Tbd("ARCHITECTURE §9.4")]
         public float stabDuration = 0.5f;

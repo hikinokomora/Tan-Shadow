@@ -99,6 +99,13 @@ namespace ShadowTan.Player
             externalVelocity = velocity;
         }
 
+        // Скорость, унаследованная от тела при отцепе (§9.6.8). Горизонталь гаснет как внешняя сила.
+        public void Launch(Vector3 velocity)
+        {
+            externalVelocity = new Vector3(velocity.x, 0f, velocity.z);
+            verticalVelocity = Mathf.Min(verticalVelocity, velocity.y);
+        }
+
         public void Suspend(bool value)
         {
             suspended = value;

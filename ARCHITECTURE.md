@@ -95,7 +95,8 @@
 | Анимации героини | `Art/Characters/Heroine/Animations`, Animator `AC_Heroine` | нет | §9.7 |
 | Добавить или убрать действие | Состояния в `Scripts/Player/States`, граф переходов `PlayerStateGraph`, ввод, конфиг | да | §9.5, §28.6 |
 | Раскладка кнопок | `Settings/Input/ShadowTanInput.inputactions` | нет | §22 |
-| Модель героини, костюм | `Art/Characters/Heroine`, префаб `Prefabs/Player/Heroine` → дочерний `Visual` | нет | §9.2, §33 |
+| Модель героини, костюм | Сейчас Guardian из `_Game/TestMotionmatching 1/Guardian` (§9.7); префаб `Prefabs/Player/Heroine` → `Visual/Guardian`, сборка `ShadowTan → Setup → Player → Guardian Heroine` | нет | §9.2, §9.7, §33 |
+| Инерция тела при висе | `PlayerConfig` → «Зацеп: инерция тела» | нет | §9.6.8 |
 
 ### 0.2 Бой, обнаружение, колоссы
 
@@ -1010,9 +1011,10 @@ Heroine                         (слой Player)
 ├─ компоненты корня:
 │   CharacterController, PlayerController, PlayerMotor, PlayerInputReader,
 │   PlayerAnimatorBridge, SwordController, GrabController, FallTracker,
-│   PlayerQuery, PlayerKillReceiver, FootstepEmitter
-├─ Visual                       модель SK_Heroine + Animator (AC_Heroine)
-│   └─ Armature → Hand_R → SwordSocket → SM_Sword_Jian
+│   PlayerQuery, PlayerKillReceiver, FootstepEmitter, HangPhysics
+├─ Visual                       VisualRootLock (держит кость root клипов на месте)
+│   └─ Guardian                 модель Guardian (меч Guardian_Sword_R в том же FBX) + Animator (AC_Guardian),
+│                               PlayerAnimationEvents, GuardianSecondaryMotion, SwordRopePhysics
 ├─ SwordHitbox                  (слой PlayerHitbox) форма дуги удара, выключен вне окна удара
 ├─ VisibilityPoints             Head, Chest, Feet — пустые точки для проверок видимости (§11.4)
 ├─ GrabProbe                    точка, от которой ищется ближайший зацеп
@@ -1027,12 +1029,14 @@ Heroine                         (слой Player)
 | `PlayerAnimatorBridge` | Передаёт в Animator скорость, состояние, направление; принимает Animation Events (`HitWindowOpen`, `HitWindowClose`, `RollEnd`, `Footstep`) | Не меняет состояния сам |
 | `SwordController` | Хитбокс, поиск целей, разрешение попадания (§10.3) | Не решает, засчитан ли удар |
 | `GrabController` | Поиск ближайшей доступной цели зацепа, привязка к якорю, отвязка | Не управляет колоссом |
+| `HangPhysics` | Физическое тело на время виса `FlyWithTarget`: инерция и раскачка (§9.6.8) | Не двигает героиню сам: наклон читает `GrabController` |
+| `VisualRootLock` (на `Visual`) | После Animator сдвигает модель так, чтобы кость `root` клипа оставалась на месте: героиню двигает `PlayerMotor` | Не трогает корень героини |
 | `FallTracker` | Отслеживает высоту начала падения, сообщает о падении | |
 | `PlayerQuery` | Реализует `IPlayerQuery` | |
 | `PlayerKillReceiver` | Принимает «убить(источник)», блокирует ввод, публикует `PlayerKilled` | Не показывает смерть (I-5) |
 | `FootstepEmitter` | По Animation Event `Footstep` определяет поверхность под ногой и проигрывает `Cue_Player_Footstep_<Surface>` | |
 
-Песочница `Scenes/Dev/Sandbox_Player` использует префаб `Heroine` с `SK_Heroine` и камерой Cinemachine 3. Сцена вне Build Settings. `TestGrabPoint` поднимает якорь после зацепа, а `TestSwordTarget` выводит `HitInfo` в Console.
+Песочница `Scenes/Dev/Sandbox_Player` и `Autumn_Gameplay` используют префаб `Heroine` (модель Guardian, §9.7); в песочнице камера Cinemachine 3. Сцена вне Build Settings. `TestGrabPoint` поднимает якорь после зацепа, а `TestSwordTarget` выводит `HitInfo` в Console.
 
 ### 9.3 Входные намерения
 
@@ -1077,6 +1081,12 @@ Heroine                         (слой Player)
 | Зацеп | `grabSearchRadius` | 1,5 | м | TBD |
 | Зацеп | `grabSnapTime` | 0,15 | с | Время притягивания к якорю |
 | Зацеп | *таймер удержания* | **нет** | | ✅ I-2 |
+| Зацеп: инерция | `hangBodyMass` | 55 | кг | TBD (§9.6.8) |
+| Зацеп: инерция | `hangCenterOfMassHeight` | 0,95 | м | TBD |
+| Зацеп: инерция | `hangSwingLimit` | 60 | ° | TBD |
+| Зацеп: инерция | `hangSwingDamping` | 40 | Н·м·с/рад | TBD |
+| Зацеп: инерция | `hangAirDrag` | 0,1 | | TBD |
+| Зацеп: инерция | `hangReleaseVelocityScale` | 1 | доля | TBD; вверх при отцепе не подбрасывает (I-1) |
 | Вонзание | `stabDuration` | 0,5 | с | TBD |
 | Вонзание | `deflectRecoilTime` | 0,4 | с | TBD |
 | Падение | `fallStateMinHeight` | 3 | м | TBD (GDD-00 §13) |
@@ -1195,7 +1205,7 @@ Heroine                         (слой Player)
 приВходе:
     цель = выбранная цель зацепа; цель.приЗацепе()
     отключить CharacterController-движение; привязать героиню к якорю цели (плавно за grabSnapTime)
-    режим ВисетьИЛететь (лето): героиня становится дочерней к якорю, движется с колоссом
+    режим ВисетьИЛететь (лето): героиня движется с колоссом; после притяжения тело — маятник на якоре (§9.6.8)
     режим ДержатьсяНаМесте (зима): героиня стоит/лежит у хребта, позиция фиксирована
     подписаться на событие цели «стряхнуть»
     Cue_Player_Grab, PlayerGrabbed
@@ -1276,6 +1286,20 @@ Heroine                         (слой Player)
 При сходе с края высота отсчитывается от последней опоры. После отцепа отсчёт начинается от точки отцепа. `PlayerFell` и последствия падения обрабатываются при контакте с землёй.
 Пороги и последствия не утверждены. По умолчанию последствий нет, падение только визуальное. Смерть от падения в пропасть — через `KillVolume(Fall)`, а не через высоту.
 
+#### 9.6.8 Инерция тела при висе
+Только режим `FlyWithTarget`. Когда героиня притянута к якорю (`grabSnapTime`), `HangPhysics` создаёт вне иерархии героини два Rigidbody: кинематическое тело, которое в `FixedUpdate` повторяет якорь, и тело героини (масса, центр масс, сопротивление — из `PlayerConfig`), подвешенное к нему `ConfigurableJoint`.
+```
+сустав: точка хвата жёсткая (линейные оси Locked), вокруг вертикали тело не крутится (twist Locked),
+        раскачка вперёд-назад и вбок ограничена hangSwingLimit, гасится hangSwingDamping относительно якоря
+каждыйКадр (GrabController.Follow):
+    наклон = поворот тела из физики (интерполированный)
+    позиция = якорь − наклон × точкаХвата        // руки не отрываются от быстро летящей цели
+отцеп:
+    скорость тела × hangReleaseVelocityScale, вертикаль не больше 0 (I-1) → PlayerMotor.Launch
+    героиня выпрямляется (остаётся только курс) → Fall
+```
+Колоссу ничего не нужно делать: достаточно двигать якорь. `HoldInPlace` (зима) не меняется: героиня стоит на месте. Без компонента `HangPhysics` героиня жёстко повторяет якорь, как раньше. Проверка — `TestGrabPoint` с `swayAmplitude` в песочнице.
+
 ### 9.7 Анимации героини
 
 | Клип | Состояние | Animation Events | Примечание |
@@ -1300,7 +1324,20 @@ Heroine                         (слой Player)
 
 В `Animations/` лежат 15 FBX-клипов героини. Первый кадр каждого FBX задаёт T-позу для Avatar, импорт игрового клипа начинается со второго кадра. Настройки Humanoid запекают корневое движение в позу. Кадры опоры бега рассчитаны на 6 м/с, кувырок занимает 0,45 с, окно взмаха — 0,15–0,30 с. Кадры размечены событиями из таблицы. Для сторонних клипов Mixamo, если они понадобятся, остаётся меню `ShadowTan → Import → Fix Humanoid T-Pose`.
 
-В песочнице `AC_Heroine` переключает состояния по `State` и смешивает покой и бег по `Speed`. `PlayerAnimationEvents` на `Visual` передаёт события клипов в `PlayerAnimatorBridge` на корне. `Visual` смещён вниз на `CharacterController.skinWidth`, чтобы компенсировать зазор над полом при движении капсулы. Pivot FBX остаётся в ступнях. `Hang` использует `A_Heroine_Hang_Tail`. Клипы для хребта, старта и остановки бега, приземлений, отскока и отдельного отпугивания импортированы со своими событиями по таблице. Игровой граф выбирает общую анимацию `Attack` для отпугивания и возвращает `Fall` в `Locomote`.
+**Текущая модель — Guardian (KaVQ).** Префаб `Heroine` использует персонажа из `Assets/_Game/TestMotionmatching 1/Guardian` (Rigify, Generic, 60 fps; меч `Guardian_Sword_R` и темляк `Rope_01–06` в том же FBX). Модель — экземпляр `Clips/Idle.fbx`, материалы `Guardian Armor` / `Guardian Sword`. Сборщик `ShadowTan → Setup → Player → Guardian Heroine` (`HeroineGuardianSetup.cs`) идемпотентен: пересобирает `Art/Characters/Heroine/Animations/Guardian/AC_Guardian` (параметры как у `AC_Heroine`), запекает кувырок и заменяет `Visual`. После смены `rollDuration`, `attackDuration`, `stabDuration` или `runSpeed` сборщик нужно запустить снова: скорости состояний считаются из конфига.
+
+| Состояние | Клип Guardian | Скорость состояния |
+|---|---|---|
+| Locomote | `Idle` 0 → `Walk` 1,88 м/с → `Run` 4,7 м/с → `Run` ×(runSpeed/4,7) | пороги — скорость root в клипе |
+| Roll | `A_Guardian_Roll` — нырок `Dive_Forward` 0,10–0,95 с + подъём `Get_Up` 0,10–1,10 с, перекрытие 0,12 с, лежачая часть вырезана | 1,73 с / `rollDuration` (≈×3,8) |
+| Attack | `Right_Hand_Sword_Slash` | длина / `attackDuration` |
+| Hang | `Bar_Hang_Idle` | 1 |
+| HangAttack, HangStab | `Hang_Stab_R` | длина / `attackDuration`, `stabDuration` |
+| Fall, Disabled, Dead | `Idle` — клипа падения в наборе нет | 1 |
+
+Клипы несут перемещение в кости `root` (бег уезжает на 11,75 м за цикл), его снимает `VisualRootLock`. В импорт `Walk`/`Run` добавлены события `Footstep` по касанию ступни; `HitWindowOpen/Close` нет — окно удара из конфига. `PlayerEditModePose` не включает AnimationMode в превью-сценах: иначе Animator сохранялся в префаб выключенным. Клипы `A_Heroine_*` и `AC_Heroine` остаются в проекте, но префаб их не использует.
+
+Для `SK_Heroine` (до Guardian) `AC_Heroine` переключал состояния по `State` и смешивал покой и бег по `Speed`. `PlayerAnimationEvents` на `Visual` передаёт события клипов в `PlayerAnimatorBridge` на корне. `Visual` смещён вниз на `CharacterController.skinWidth`, чтобы компенсировать зазор над полом при движении капсулы. Pivot FBX остаётся в ступнях. `Hang` использует `A_Heroine_Hang_Tail`. Клипы для хребта, старта и остановки бега, приземлений, отскока и отдельного отпугивания импортированы со своими событиями по таблице. Игровой граф выбирает общую анимацию `Attack` для отпугивания и возвращает `Fall` в `Locomote`.
 
 ---
 

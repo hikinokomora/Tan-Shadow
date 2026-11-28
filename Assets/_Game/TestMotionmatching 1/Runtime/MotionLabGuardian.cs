@@ -10,8 +10,8 @@ namespace TanShadow.MotionMatchingLab
     [DisallowMultipleComponent]
     public sealed class MotionLabGuardian : MonoBehaviour
     {
-        public enum Clip { Idle, Walk, Run, LeftSlash, RightSlash, JumpToBar, Hang, Stab, Dive, Rise }
-        enum State { Ground, Attack, Align, Jump, Hang, Stab, Dive, Rise }
+        public enum Clip { Idle, Walk, Run, LeftSlash, RightSlash, JumpToBar, Hang, Stab, Dive, Rise, PalmUp }
+        enum State { Ground, Attack, Align, Jump, Hang, Stab, Dive, Rise, Gesture }
 
         [Serializable]
         public struct Travel
@@ -29,7 +29,7 @@ namespace TanShadow.MotionMatchingLab
             }
         }
 
-        const int ClipCount = (int)Clip.Rise + 1;
+        const int ClipCount = (int)Clip.PalmUp + 1;
         [SerializeField] Animator visual;
         [SerializeField] Transform visualOffset, visualRoot, takeoff;
         [SerializeField] AnimationClip[] clips;
@@ -119,10 +119,12 @@ namespace TanShadow.MotionMatchingLab
                 mouse != null && mouse.leftButton.wasPressedThisFrame,
                 mouse != null && mouse.rightButton.wasPressedThisFrame,
                 key != null && key.eKey.wasPressedThisFrame,
-                key != null && key.spaceKey.wasPressedThisFrame, Time.deltaTime);
+                key != null && key.spaceKey.wasPressedThisFrame, Time.deltaTime,
+                key != null && key.qKey.wasPressedThisFrame);
         }
 
-        public void Tick(Vector2 move, bool walk, bool sprint, bool left, bool right, bool grab, bool divePressed, float deltaTime)
+        public void Tick(Vector2 move, bool walk, bool sprint, bool left, bool right, bool grab, bool divePressed, float deltaTime,
+            bool gesturePressed = false)
         {
             if (!Ready || deltaTime <= 0)
                 return;
@@ -130,9 +132,10 @@ namespace TanShadow.MotionMatchingLab
             switch (state)
             {
                 case State.Ground:
-                    Locomote(move, walk, sprint, left, right, grab, divePressed, dt);
+                    Locomote(move, walk, sprint, left, right, grab, divePressed, gesturePressed, dt);
                     break;
                 case State.Attack:
+                case State.Gesture:
                     if (Ended(dt)) Begin(State.Ground, Clip.Idle, .105f);
                     break;
                 case State.Align:
@@ -172,7 +175,8 @@ namespace TanShadow.MotionMatchingLab
             Evaluate(0f);
         }
 
-        void Locomote(Vector2 input, bool walk, bool sprint, bool left, bool right, bool grab, bool divePressed, float dt)
+        void Locomote(Vector2 input, bool walk, bool sprint, bool left, bool right, bool grab, bool divePressed, bool gesturePressed,
+            float dt)
         {
             if (transform.position.y < -5f)
             {
@@ -203,6 +207,12 @@ namespace TanShadow.MotionMatchingLab
                 {
                     StopMovement();
                     Begin(State.Attack, right ? Clip.RightSlash : Clip.LeftSlash, .075f);
+                    return;
+                }
+                if (gesturePressed && active == Clip.Idle && input.sqrMagnitude <= .001f)
+                {
+                    StopMovement();
+                    Begin(State.Gesture, Clip.PalmUp, .14f);
                     return;
                 }
             }

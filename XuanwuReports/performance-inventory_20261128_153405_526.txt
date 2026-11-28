@@ -1,0 +1,6 @@
+renderers=1
+unique materials=1
+texture objects=0
+texture runtime estimate bytes=0
+mesh instance triangles incl all LODs=200
+NOT visible triangles, draw calls, GPU frame time, or build memory. Capture Profiler in player with fixed camera/resolution.

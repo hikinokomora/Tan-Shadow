@@ -1,0 +1,6 @@
+scene= unity=6000.6.7f1 pipeline=HDRP Performant
+Terrain Test Terrain 33 position=(0.00, 0.00, 0.00) size=(32.00, 10.00, 32.00) heightmap=33 data=
+Controller Test Capsule radius=0.35 height=1.7 slope=45 step=0.3 center=(0.00, 0.00, 0.00)
+Camera Main Camera fov=60 near=0.3 far=1000
+roots=Main Camera, Directional Light, Test Terrain 33, Test Plane, Test Capsule
+Roll distance, camera rig and gameplay anchors require manual inspection.

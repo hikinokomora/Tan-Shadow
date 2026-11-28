@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 06fce02e6b438cd4ebb498703abedb28, type: 3}
+  m_Name: StarMessage_AfterQinglong
+  m_EditorClassIdentifier: ShadowTan.Narrative::ShadowTan.Narrative.StarMessage
+  paper: 0
+  textRu: "\u0421\u0442\u0440\u0430\u0436\u0438 \u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442 \u0433\u0430\u0440\u043C\u043E\u043D\u0438\u044E \u0432 \u043C\u0438\u0440\u0435..."
+  textZh: "\u5B88\u62A4\u8005\u5B88\u62A4\u7740\u4E16\u95F4\u7684\u548C\u8C10\u2026\u2026"

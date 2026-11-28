@@ -16,6 +16,7 @@ MonoBehaviour:
   fadeOutSeconds: 0.3
   dotDelay: 0.45
   dotFadeIn: 0.25
+  dotFadeOut: 0.3
   heartRate: 66
   secondBeatOffset: 0.3
   dotRestAlpha: 0.3

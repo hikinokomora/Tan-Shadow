@@ -56,8 +56,8 @@ namespace ShadowTan.Narrative
             skipAction = map.FindAction("Skip", true);
             continueAction = map.FindAction("Continue", true);
 
-            var ruFont = config.captionRuFont != null ? config.captionRuFont : OsFont("Georgia", "Times New Roman", "Arial");
-            var zhFont = config.captionZhFont != null ? config.captionZhFont : OsFont("Microsoft YaHei", "SimHei", "SimSun", "PingFang SC", "Noto Sans CJK SC");
+            var ruFont = config.RuFont();
+            var zhFont = config.ZhFont();
             captionRu.font = ruFont;
             captionRu.color = config.captionRuColor;
             captionZh.font = zhFont;
@@ -246,14 +246,34 @@ namespace ShadowTan.Narrative
         {
             voiceSource.Stop();
             yield return Fade(visibility, 0f, config.fadeOutSeconds);
+
+            if (data != null && data.outroMessages.Count > 0 && data.starMessageConfig != null)
+            {
+                yield return PlayOutro();
+                yield break;
+            }
             LoadNextScene();
         }
 
-        private void LoadNextScene()
+        // Финал: из чёрного проявляется экран сообщений, сообщения идут подряд, затем под заливкой цвета
+        // последнего экрана и без точки грузится следующая сцена (главное меню) и плавно открывается.
+        private IEnumerator PlayOutro()
+        {
+            var starConfig = data.starMessageConfig;
+            var screen = StarMessageScreen.Ensure(starConfig);
+            yield return screen.PlaySequence(data.outroMessages);
+
+            var last = data.outroMessages[data.outroMessages.Count - 1];
+            var kind = last != null && last.paper == StarMessage.Paper.Dark ? LoadingCover.Kind.Yin : LoadingCover.Kind.Yang;
+            LoadNextScene(kind, showDot: false, starConfig.revealSeconds);
+            screen.Hide(); // под ним уже заливка того же цвета
+        }
+
+        private void LoadNextScene(LoadingCover.Kind kind = LoadingCover.Kind.Yang, bool showDot = true, float revealSeconds = -1f)
         {
             // Заглушка: потом переход будет через GameFlow (§19.3).
             if (data != null && !string.IsNullOrEmpty(data.nextScene) && Application.CanStreamedLevelBeLoaded(data.nextScene))
-                LoadingCover.LoadScene(data.nextScene, LoadingCover.Kind.Yang, loadingConfig);
+                LoadingCover.LoadScene(data.nextScene, kind, loadingConfig, showDot, revealSeconds);
             else
                 Debug.LogWarning($"[Slideshow] Следующая сцена «{data?.nextScene}» не задана или не в Build Profiles.");
         }
@@ -282,7 +302,5 @@ namespace ShadowTan.Narrative
             float end = Time.unscaledTime + seconds;
             while (Time.unscaledTime < end) yield return null;
         }
-
-        private static Font OsFont(params string[] names) => Font.CreateDynamicFontFromOSFont(names, 32);
     }
 }

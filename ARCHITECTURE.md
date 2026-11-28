@@ -138,6 +138,7 @@
 |---|---|---|---|
 | Картинки и тексты слайд-шоу | `Data/Narrative/Slideshows/Slideshow_*` + таблица `Slides` | нет | §19.2 |
 | Когда показывается слайд-шоу | `Data/Game/ProgressionRules` → `storyBeats` | нет | §19.3 |
+| Тексты, звук и тайминги «голоса звезды» | `Data/Narrative/StarMessages/StarMessage_*`, `StarMessageConfig` | нет | §19.6 |
 | Лор, имена, описания | `Docs/Lore/LoreBible.md`, таблицы `Lore`, `Seasons` | нет | §19.5 |
 | Порядок сезонов | `ProgressionRules` → `seasonOrder` | нет | §23.2 |
 | Какие двери открыты в хабе | `ProgressionRules` → `doorPolicy` | нет | §23.3 |
@@ -474,6 +475,7 @@ Assets/_Project/
 │  │                      Atmosphere_Winter_Fog, Atmosphere_Winter_Blizzard, Atmosphere_Winter_Dead
 │  ├─ Narrative/
 │  │  ├─ Slideshows/      Slideshow_Intro, Slideshow_AfterSpring, …
+│  │  ├─ StarMessages/    StarMessage_<id>, StarMessageConfig («голос звезды», §19.6)
 │  │  └─ Lore/            LoreEntry_*
 │  ├─ Audio/
 │  │  ├─ Cues/<Category>/ Cue_*
@@ -621,6 +623,7 @@ Assets/_Project/
 | 9–10 | `Winter_Gameplay`, `Winter_Art` | Зима | так же | |
 | — | `Scenes/Dev/Sandbox_*` | Песочницы для прототипов (не в сборке) | Вручную | |
 | 9–12 (сейчас) | `_Game/Scenes/Space_After{Qinglong,Zhuque,Baihu,Xuanwu}` | Космос с МКС после каждого босса (§13.5) | После победы, под белой заливкой | До подлёта к МКС |
+| 0 (сейчас) | `_Project/Scenes/01_MainMenu` | Заглушка главного меню (`MainMenuStub`): «Новая игра», «Выход» | Первая при старте; после финала (§19.6) | В меню |
 
 В редакторе при нажатии Play в любой сцене `EditorBootstrapper` (§25.3) сначала поднимает `00_Boot`, а затем возвращает открытую сцену как активную. Поэтому любую сцену можно тестировать напрямую.
 
@@ -2764,15 +2767,16 @@ Heart.приУдареМечом(удар):
 **Цепочка игры (временная, пока нет GameFlow).** Все загрузки между сценами — белый экран; через миг появляется чёрная точка-пульс (`LoadingCover`, §19.2).
 
 ```
-Slideshow_Qinglong (начало игры, без перехода перед ним)
-  → Spring_Qinglong → победа → Space_AfterQinglong (спавн на востоке) → подлёт к МКС
-  → Slideshow_Zhuque → Summer_Zhuque_01_Dry → победа → Space_AfterZhuque (юг) → МКС
-  → Slideshow_Baihu  → Autumn_Baihu         → победа → Space_AfterBaihu  (запад) → МКС
-  → Slideshow_Xuanwu → Winter_Xuanwu        → победа → Space_AfterXuanwu (север) → МКС
-  → Slideshow_Finale
+01_MainMenu (заглушка) → «Новая игра»
+  → [голос звезды: Intro] Slideshow_Qinglong
+  → Spring_Qinglong → победа → [голос звезды] Space_AfterQinglong (спавн на востоке) → подлёт к МКС
+  → Slideshow_Zhuque → Summer_Zhuque_01_Dry → победа → [голос звезды] Space_AfterZhuque (юг) → МКС
+  → Slideshow_Baihu  → Autumn_Baihu         → победа → [голос звезды] Space_AfterBaihu  (запад) → МКС
+  → Slideshow_Xuanwu → Winter_Xuanwu        → победа → [голос звезды] Space_AfterXuanwu (север) → МКС
+  → Slideshow_Finale → [голос звезды: Finale, ToBeContinued] → 01_MainMenu
 ```
 
-Все эти сцены — в Build Settings.
+Все эти сцены — в Build Settings, `01_MainMenu` — первой. «Голос звезды» — §19.6.
 
 **Переход сезон → космос.**
 - Колосс убит: `SpringDragonEncounter`, `ZhuqueEncounter` и `BaihuEncounter` вызывают `SeasonProgress.MarkDefeated(сезон)`.
@@ -3484,7 +3488,7 @@ TransitionService.выполнитьПодЗаливкой(профиль, ра�
 
 | Что | Где |
 |---|---|
-| Код | `Scripts/Narrative/Slideshow/` (сборка `ShadowTan.Narrative`): `SlideshowPlayer`, `SkipHoldIndicator`, `NavHint`, `ContinueHint`, `LoadingCover`, `SlideshowData`, `SlideshowConfig`, `LoadingCoverConfig` |
+| Код | `Scripts/Narrative/Slideshow/` (сборка `ShadowTan.Narrative`): `SlideshowPlayer`, `SkipHoldIndicator`, `NavHint`, `ContinueHint`, `LoadingCover`, `SlideshowData`, `SlideshowConfig`, `LoadingCoverConfig`; «голос звезды» — `Scripts/Narrative/StarMessage/` (§19.6); заглушка меню — `Scripts/Narrative/Menu/MainMenuStub` |
 | Иконки клавиш | `UI/Sprites/Input/UI_Key_{A,D}_{Active,Inactive}`, `UI_Arrow_Left_{Active,Inactive}` (правая стрелка — отражённая левая) |
 | Префаб экрана | `Prefabs/UI/SlideshowScreen.prefab` (uGUI Canvas, временно вместо UI Toolkit) |
 | Данные | `Data/Narrative/Slideshows/Slideshow_<id>.asset`; общие тайминги и цвета — `SlideshowConfig.asset` |
@@ -3505,9 +3509,11 @@ TransitionService.выполнитьПодЗаливкой(профиль, ра�
 - Подписи по центру под картинкой: русская (ярко-жёлтая) над китайской (тёмно-жёлтой).
 - Подсказки листания внизу слева: клавиша A со стрелкой ← над ней и D со стрелкой →. Пока листать в эту сторону нельзя, иконки тусклые. Как только можно, светящиеся версии проявляются поверх (`navHintFadeSeconds` [Tbd]). A загорается только при наличии предыдущего слайда.
 - Пропуск: справа сверху белая русская подсказка, под ней серая китайская, рядом серое кольцо. Удержание Backspace `skipHoldSeconds` = 3 с заполняет кольцо белой светящейся дугой (ореол рисуется кодом) и пропускает показ.
-- На последней реплике последнего слайда вправо листать нельзя: D гаснет, внизу справа проявляется `ContinueHint` «Нажмите пробел или ЛКМ, чтобы продолжить» с китайской строкой под ней. ЛКМ по кнопке A при этом листает назад, а не продолжает.
-- «Продолжить» на последнем слайде или пропуск → `SlideshowData.nextScene`. Чёрная заливка сначала отрисовывается хотя бы один кадр, и только потом стартует асинхронная загрузка, иначе кадр подвисает до её появления. Это заглушка: сейчас там сцена колосса, у финала цели нет. Потом переход возьмёт на себя GameFlow (§19.3).
-- Шрифты пока системные (Georgia / Microsoft YaHei), их можно задать в `SlideshowConfig`.
+- На последней реплике последнего слайда вправо листать нельзя: D гаснет, вверху слева проявляется `ContinueHint` «Нажмите пробел или ЛКМ, чтобы продолжить» с китайской строкой под ней. ЛКМ по кнопке A при этом листает назад, а не продолжает. После «продолжить» или пропуска листать нельзя: A и D гаснут, клики и клавиши игнорируются (`leaving`).
+- «Продолжить» на последнем слайде или пропуск → `SlideshowData.nextScene`. Чёрная заливка сначала отрисовывается хотя бы один кадр, и только потом стартует асинхронная загрузка, иначе кадр подвисает до её появления. Это заглушка: сейчас там сцена колосса, у финала — `01_MainMenu`. Потом переход возьмёт на себя GameFlow (§19.3).
+- Если у слайд-шоу заполнены `outroMessages` (сейчас только у `Slideshow_finale`), после затемнения сначала идут сообщения «голоса звезды» (§19.6), затем `nextScene` грузится под заливкой цвета последнего сообщения, без точки, и открывается за `revealSeconds`.
+- Шрифты пока системные (Georgia / Microsoft YaHei), их можно задать в `SlideshowConfig`. `SlideshowConfig.RuFont()/ZhFont()` отдают шрифт с заглушкой из ОС; ими же пишутся «голос звезды» и заглушка меню.
+- `LoadingCover.LoadScene` принимает `showDot` (без точки — выход в меню после финала) и `revealSeconds` (своё время ухода заливки). `LoadingCover.HoldBeforeReveal(routine, …)` из `Awake` новой сцены: после загрузки точка гаснет, под заливкой играет `routine`, затем заливка уходит.
 
 ### 19.3 Сюжетные биты
 
@@ -3574,6 +3580,33 @@ TransitionService.выполнитьПодЗаливкой(профиль, ра�
 ```
 
 Правило: тексты в игре берутся только из таблиц локализации. `LoreBible.md` — источник для их наполнения, не для игры.
+
+### 19.6 «Голос звезды» (сообщения на однотонном экране)
+
+Короткие фразы на белом (или чёрном) экране: в начале игры, в начале каждой сцены космоса и в финале. Это не слайд-шоу: нет картинок и листания, всё идёт само.
+
+| Что | Где |
+|---|---|
+| Код | `Scripts/Narrative/StarMessage/`: `StarMessage` (данные), `StarMessageConfig` (общие настройки), `StarMessageScreen` (экран, `DontDestroyOnLoad`, сортировка 32001 — над `LoadingCover`), `StarMessageOnEnter` (сообщение в начале сцены) |
+| Шейдер | `Art/Shaders/UI_StarBurnText.shader` (`ShadowTan/UI/StarBurnText`), материал `Art/Materials/M_StarBurnText.mat` |
+| Звук | `Audio/Narrative/SFX_StarMessage_BlackHole.mp3` (7,06 с), играет на каждом сообщении |
+| Данные | `Data/Narrative/StarMessages/StarMessage_<id>.asset`, настройки — `StarMessageConfig.asset` |
+
+Сообщения:
+
+| Ассет | Где показывается | Экран |
+|---|---|---|
+| `StarMessage_Intro` | `Slideshow_Qinglong`, перед первым слайд-шоу | белый |
+| `StarMessage_AfterQinglong` / `AfterZhuque` / `AfterBaihu` / `AfterXuanwu` | `Space_After<босс>` | белый |
+| `StarMessage_Finale` → `StarMessage_ToBeContinued` | после `Slideshow_Finale` (`SlideshowData.outroMessages`) | белый → чёрный |
+
+Правила:
+- Все строки сообщения видны одновременно, друг под другом, по центру. Под русским текстом — китайский: мельче (`zhFontSize`) и приглушённее (цвет текста смешан с фоном на `zhMute`), эффекты те же. Шрифты — из `SlideshowConfig`.
+- Текст проступает снизу вверх по шуму, как выгорающая бумага без огня, и так же исчезает: фон «съедает» текст тем же фронтом снизу вверх. Фронт общий для всего блока (русский + китайский). Шум и мягкость края — `noiseScale`, `noiseAmount`, `edgeSoftness` [Tbd].
+- Тайминги привязаны к звуку (время по `AudioSettings.dspTime`): текст полностью проступил к началу плато громкости `plateauStart` = 1,75 с и начинает исчезать в конце плато `plateauEnd` = 4,85 с. Длительность проступания и исчезновения — `burnInSeconds`, `burnOutSeconds` [Tbd]. Плато измерено по RMS звука; новый звук — переизмерить.
+- Начало сцены (`StarMessageOnEnter` в сцене): сцена грузится под белой заливкой с чёрной точкой → точка плавно гаснет (`LoadingCoverConfig.dotFadeOut` = 0,3 с [Tbd]; при всех загрузках) → сообщение → заливка плавно уходит за `revealSeconds` [Tbd]. Всё, что ждёт `LoadingCover.IsCovering` (`SpaceHub`, `SlideshowPlayer`), стартует после сообщения. Если сцену открыли напрямую, заливка ставится сама.
+- Финал: слайд-шоу гаснет в чёрный → белый экран плавно проявляется (`paperFadeInSeconds`) → сообщение → экран плавно чернеет (`paperChangeSeconds`) → белый текст «Продолжение следует...» → под чёрной заливкой без точки грузится `01_MainMenu` и плавно открывается.
+- Тексты пока прямо в ассетах (ru + zh), а не в таблицах локализации — как и у слайд-шоу.
 
 ---
 

@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f423f6914fbf004409b13560ee28b25e, type: 3}
+  m_Name: StarMessageConfig
+  m_EditorClassIdentifier: ShadowTan.Narrative::ShadowTan.Narrative.StarMessageConfig
+  sound: {fileID: 8300000, guid: 55c320ae46848d640a8603d46c0bec0f, type: 3}
+  soundVolume: 1
+  plateauStart: 1.75
+  plateauEnd: 4.85
+  burnInSeconds: 1.5
+  burnOutSeconds: 1.5
+  afterSeconds: 0.3
+  burnMaterial: {fileID: 2100000, guid: e93a4040ff9186e49966a16d4b130e02, type: 2}
+  noiseScale: 9
+  noiseAmount: 0.45
+  edgeSoftness: 0.06
+  paperFadeInSeconds: 1.5
+  paperChangeSeconds: 1.5
+  revealSeconds: 1.5
+  lightPaper: {r: 1, g: 1, b: 1, a: 1}
+  darkPaper: {r: 0, g: 0, b: 0, a: 1}
+  zhMute: 0.45
+  ruFontSize: 52
+  zhFontSize: 30
+  zhGap: 28
+  lineSpacing: 1.25
+  slideshowConfig: {fileID: 11400000, guid: bc1bd53ee0dbb554a8bc48c107b655b7, type: 2}

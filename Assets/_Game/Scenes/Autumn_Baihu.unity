@@ -14094,6 +14094,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 331c00cdd4fbe4a41a06d97636cce824, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TanShadow.Autumn.BaihuPeek
+  tigerModel: {fileID: 5023904292317560597, guid: 5bef96ba99ac44cb695909d41c5f101e, type: 3}
+  modelHeadBack: 0.5
+  modelForward: 1.1
+  modelYawLimit: 40
+  modelMotionScale: 3
+  modelEyeGlow: {x: 1.2, y: 3}
+  eyeLightLumen: 300
+  eyeLightRange: 7
   peltMaterial: {fileID: 2100000, guid: a2d012a52ec90b047abe8bf7ac7f5f1a, type: 2}
   stripeMaterial: {fileID: 2100000, guid: 34c59e44476deea489d62a6491aae156, type: 2}
   eyesMaterial: {fileID: 2100000, guid: 9e05366bdedffc14ca0f97c99d0d947a, type: 2}

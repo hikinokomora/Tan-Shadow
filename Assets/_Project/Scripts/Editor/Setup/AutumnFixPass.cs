@@ -49,6 +49,7 @@ namespace ShadowTan.EditorTools
                 StoneMound(c);
                 Decals(c);
                 BambooLitter(c);
+                TallGrass(c);
                 GrassStreaming(c);
                 Palette(c);
             });
@@ -63,6 +64,7 @@ namespace ShadowTan.EditorTools
         [MenuItem(Menu + "7 Arena Grass Streaming")] public static void MenuGrass() => Run("Grass Streaming", GrassStreaming);
         [MenuItem(Menu + "8 Palette")] public static void MenuPalette() => Run("Palette", Palette);
         [MenuItem(Menu + "9 Bamboo Base Litter")] public static void MenuLitter() => Run("Bamboo Litter", BambooLitter);
+        [MenuItem(Menu + "10 Tall Grass")] public static void MenuTallGrass() => Run("Tall Grass", c => { TallGrass(c); GrassStreaming(c); });
 
         // ------------------------------------------------------------------ context
 
@@ -1365,6 +1367,63 @@ namespace ShadowTan.EditorTools
             for (int i = 0; i < 3; i++) Add(c.Polish.Find($"Canopy_{i}")?.GetComponent<MeshFilter>(), $"Canopy_{i}");
             summary = string.Join(", ", counts);
             return points;
+        }
+
+        // ------------------------------------------------------------------ 10. tall grass
+
+        const float GrassHeight = 2f;
+
+        // Каждая карточка растёт от своего корня: высота ×2, ширина ×√2, наклон прежний — та же трава, только выше.
+        // Источник — меш до этого шага (тропа — результат ShiftTrailGrass, остальное — исходный DenseGrass),
+        // поэтому повторный запуск ничего не накапливает.
+        static void TallGrass(Context c)
+        {
+            float widen = Mathf.Sqrt(GrassHeight);
+            int chunks = 0, cards = 0;
+            foreach (Transform chunk in c.Grass)
+            {
+                if (!chunk.name.StartsWith("DenseGrass_Chunk_", StringComparison.Ordinal)) continue;
+                bool left = chunk.name.StartsWith("DenseGrass_Chunk_Left_", StringComparison.Ordinal);
+                bool right = chunk.name.StartsWith("DenseGrass_Chunk_Right_", StringComparison.Ordinal);
+                foreach (var filter in chunk.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    string sourcePath = left || right
+                        ? $"{Folder}/DenseGrass/{filter.name}.asset"
+                        : $"{Generated}/DenseGrass/{filter.name}.asset";
+                    Mesh source = AssetDatabase.LoadAssetAtPath<Mesh>(sourcePath)
+                                  ?? throw new InvalidOperationException($"Source grass mesh {sourcePath} is missing.");
+                    Vector3[] vertices = source.vertices;
+                    if (vertices.Length % 4 != 0) throw new InvalidOperationException($"{sourcePath} is not made of grass cards.");
+
+                    Transform t = filter.transform;
+                    for (int q = 0; q < vertices.Length; q += 4)
+                    {
+                        // Порядок вершин карточки из Geometry.Quad: низ-лево, низ-право, верх-право, верх-лево.
+                        Vector3 bottomLeft = t.TransformPoint(vertices[q]), bottomRight = t.TransformPoint(vertices[q + 1]);
+                        Vector3 topRight = t.TransformPoint(vertices[q + 2]), topLeft = t.TransformPoint(vertices[q + 3]);
+                        Vector3 root = (bottomLeft + bottomRight) * 0.5f;
+                        Vector3 tip = root + ((topLeft + topRight) * 0.5f - root) * GrassHeight;
+                        Vector3 bottomHalf = (bottomRight - bottomLeft) * 0.5f * widen;
+                        Vector3 topHalf = (topRight - topLeft) * 0.5f * widen;
+                        Vector3[] card = { root - bottomHalf, root + bottomHalf, tip + topHalf, tip - topHalf };
+                        for (int i = 0; i < 4; i++)
+                        {
+                            Vector3 world = card[i];
+                            if (left) world.x = Mathf.Min(world.x, CenterX - HalfWidth);
+                            if (right) world.x = Mathf.Max(world.x, CenterX + HalfWidth);
+                            vertices[q + i] = t.InverseTransformPoint(world);
+                        }
+                        cards++;
+                    }
+
+                    var mesh = Object.Instantiate(source);
+                    mesh.vertices = vertices;
+                    mesh.RecalculateBounds();
+                    filter.sharedMesh = SaveOwnMesh($"{Folder}/TallGrass/{filter.name}.asset", mesh);
+                }
+                chunks++;
+            }
+            c.Report.Add($"Tall grass: {chunks} chunks, {cards} cards ×{GrassHeight:0.#} height / ×{widen:0.##} width around their roots (lean kept).");
         }
 
         // ------------------------------------------------------------------ 7. arena grass streaming

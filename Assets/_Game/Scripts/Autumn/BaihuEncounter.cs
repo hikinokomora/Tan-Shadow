@@ -288,7 +288,7 @@ namespace TanShadow.Autumn
         void ShowEyes()
         {
             Vector3 eyesPosition = groundPoint + Vector3.up * tuning.eyesHeight;
-            if (peek != null) peek.Show(eyesPosition, hero.Body.position);
+            if (peek != null) peek.Show(eyesPosition, hero.Body.position, Inward(groundPoint));
             ThreatPoint = eyesPosition;
             if (!relocating) Swings = 0;
             relocating = false;
@@ -652,6 +652,14 @@ namespace TanShadow.Autumn
             if (eyesOnlyInEyesPhase && next == BaihuState.Gong) HideEyes(true);
             State = next;
             StateChanged?.Invoke(next);
+        }
+
+        // Куда из засады открытое место: на тропе — к её оси, на арене — к центру.
+        Vector3 Inward(Vector3 from)
+        {
+            if (arenaCenter == null) return Vector3.zero;
+            if (Zone == BaihuZone.Arena) return Flat(arenaCenter.position - from);
+            return new Vector3(arenaCenter.position.x - from.x, 0f, 0f);
         }
 
         void DecayAggro(float dt) => Aggro = Mathf.Max(0f, Aggro - tuning.aggroDecayPerSecond * dt);

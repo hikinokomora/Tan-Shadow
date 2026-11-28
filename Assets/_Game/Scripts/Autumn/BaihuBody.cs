@@ -41,10 +41,17 @@ namespace TanShadow.Autumn
         Transform head, master;
         Vector3 masterPosition;
         Quaternion masterRotation;
+        SkinnedMeshRenderer skin;
+        MaterialPropertyBlock block;
+        Color baseEmission;
+        static readonly int EmissiveColor = Shader.PropertyToID("_EmissiveColor");
 
         void Awake()
         {
             if (animator == null) animator = GetComponentInChildren<Animator>(true);
+            skin = GetComponentInChildren<SkinnedMeshRenderer>(true);
+            if (skin != null && skin.sharedMaterial != null && skin.sharedMaterial.HasProperty(EmissiveColor))
+                baseEmission = skin.sharedMaterial.GetColor(EmissiveColor);
             foreach (var t in GetComponentsInChildren<Transform>(true))
             {
                 if (t.name == "Head") head = t;
@@ -76,6 +83,20 @@ namespace TanShadow.Autumn
             if (length < 1e-5f) return;
             twist = new Quaternion(0f, 0f, twist.z / length, twist.w / length);
             master.localRotation = masterRotation * (delta * Quaternion.Inverse(twist));
+        }
+
+        // Засада (морда в бамбуке): k 0..1 — от низкой стойки до приседа перед толчком (кадр takeoffFrame).
+        // Прыжок начинается ровно с этого кадра, поэтому морда и тело стыкуются без рывка.
+        public void Crouch(float k) => Pose(AttackJump, Mathf.Lerp(0f, takeoffFrame, Mathf.Clamp01(k)));
+
+        // Свечение глаз: множитель к самосвечению материала (карта эмиссии — только глаза). 1 — как в материале.
+        public void Glow(float multiplier)
+        {
+            if (skin == null) return;
+            if (block == null) block = new MaterialPropertyBlock();
+            skin.GetPropertyBlock(block);
+            block.SetColor(EmissiveColor, baseEmission * Mathf.Max(0f, multiplier));
+            skin.SetPropertyBlock(block);
         }
 
         // Прыжок на героиню. s — доля полёта 0..1: сначала толчок и полёт, к концу — приземление.

@@ -32,8 +32,9 @@ namespace ShadowTan.EditorTools
         const float BodyLength = 10.4f;
         // Шерсть фарфоровая (GDD-AU §03, #E0E1DD): светлые волоски атласа подгоняются к этому цвету.
         const string PeltHex = "#E0E1DD";
-        // Глаза светятся в глубине бамбука; экспозиция дневная, поэтому число большое.
-        const float EyeGlowNits = 9000f;
+        // Глаза светятся в глубине бамбука. Вес экспозиции 0: яркость одна и та же в сценах с разной экспозицией
+        // (в Autumn_Baihu темнее, чем в Autumn_Gameplay); 2,6 ≈ прежние 9000 нит при EV 11,5.
+        const float EyeGlow = 2.6f;
         // Высота дуги кода поверх прыжка из клипа (в клипе таз поднимается на ≈2,4 м).
         const float CodeLeapHeight = 0.6f;
 
@@ -98,11 +99,11 @@ namespace ShadowTan.EditorTools
             material.SetFloat("_SmoothnessRemapMin", 0f);
             material.SetFloat("_SmoothnessRemapMax", 0.35f);
             material.SetFloat("_UseEmissiveIntensity", 0f);
-            material.SetColor("_EmissiveColor", Color.white * EyeGlowNits);
-            material.SetFloat("_EmissiveExposureWeight", 1f);
+            material.SetColor("_EmissiveColor", Color.white * EyeGlow);
+            material.SetFloat("_EmissiveExposureWeight", 0f);
             HDMaterial.ValidateMaterial(material);
             EditorUtility.SetDirty(material);
-            report.Add($"Material: M_Baihu_Fur, pelt tint {ColorUtility.ToHtmlStringRGB(tint)} → light fur ≈ {PeltHex}; eyes emissive {EyeGlowNits} nits.");
+            report.Add($"Material: M_Baihu_Fur, pelt tint {ColorUtility.ToHtmlStringRGB(tint)} → light fur ≈ {PeltHex}; eyes emissive {EyeGlow} (exposure weight 0).");
             return material;
         }
 
@@ -317,12 +318,26 @@ namespace ShadowTan.EditorTools
                 proxy.size = bounds.size;
             }
 
+            var prefabBody = prefab.GetComponent(FindType("TanShadow.Autumn.BaihuBody"));
             so.FindProperty("body").objectReferenceValue = model.GetComponent(FindType("TanShadow.Autumn.BaihuBody"));
             so.FindProperty("tigerBodyYawOffset").floatValue = 0f;
             so.ApplyModifiedProperties();
+
+            // Морда перед прыжком — голова той же модели: стоит лапами на земле, глаза у точки засады.
+            string peekNote = "no peek";
+            if (so.FindProperty("peek").objectReferenceValue is Component peek)
+            {
+                var peekData = new SerializedObject(peek);
+                peekData.FindProperty("tigerModel").objectReferenceValue = prefabBody;
+                var tuning = so.FindProperty("tuning").objectReferenceValue;
+                if (tuning != null)
+                    peekData.FindProperty("eyesHeightAboveGround").floatValue = new SerializedObject(tuning).FindProperty("eyesHeight").floatValue;
+                peekData.ApplyModifiedProperties();
+                peekNote = $"peek {peek.name} → skeletal head";
+            }
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene)) throw new IOException($"Could not save {scene.path}.");
-            report.Add($"Scene {scene.name}: blockout children removed {removed}; {tigerBody.name}/{ModelName} wired to BaihuEncounter.body; proxy {(proxy != null ? "refit" : "none")}.");
+            report.Add($"Scene {scene.name}: blockout children removed {removed}; {tigerBody.name}/{ModelName} wired to BaihuEncounter.body; proxy {(proxy != null ? "refit" : "none")}; {peekNote}.");
         }
 
         static Type FindType(string name) =>

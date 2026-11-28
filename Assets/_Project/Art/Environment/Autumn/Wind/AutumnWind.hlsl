@@ -97,9 +97,11 @@ float AutumnCardHeight(float v)
 
 void AutumnDenseGrass_float(float3 PositionOS, float2 UV, float Time, out float3 BentPositionOS)
 {
-    float2 worldXZ = GetAbsolutePositionWS(TransformObjectToWorld(PositionOS)).xz;
-    float wave = AutumnWindWave(worldXZ, floor(UV.x * 4.0) * 0.28, Time, 1.15);
-    float amplitude = lerp(0.06, 0.10, _AutumnWindStrength);
+    float3 world = GetAbsolutePositionWS(TransformObjectToWorld(PositionOS));
+    float wave = AutumnWindWave(world.xz, floor(UV.x * 4.0) * 0.28, Time, 1.15);
+    // The ground is flat at y = 0, so a tip's world height is the blade length: tall stems swing further.
+    float reach = lerp(1.0, 1.7, saturate((world.y - 1.0) / 2.5));
+    float amplitude = lerp(0.06, 0.10, _AutumnWindStrength) * reach;
     BentPositionOS = AutumnWindDisplace(PositionOS, wave * AutumnCardHeight(UV.y) * amplitude);
 }
 

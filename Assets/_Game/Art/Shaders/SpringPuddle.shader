@@ -24,6 +24,7 @@ Shader "TanShadow/Spring Puddle"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+            #include "Assets/_Game/Art/Materials/SpringStyle/SpringEnvironmentStyle.hlsl"
 
             float4 _ClearColor;
             float4 _SkyColor;
@@ -96,7 +97,7 @@ Shader "TanShadow/Spring Puddle"
                 }
                 color += float3(.39, .65, .62) * ripples;
                 float alpha = shore * saturate(.50 + fresnel * .36 + ripples * .17);
-                return float4(color * (_Nits * GetCurrentExposureMultiplier()), alpha);
+                return float4(SpringStyleColor(color) * (_Nits * GetCurrentExposureMultiplier()), alpha);
             }
             ENDHLSL
         }

@@ -57,12 +57,14 @@ namespace TanShadow.EditorTools
             var dragon = UnityEngine.Object.FindFirstObjectByType<QinglongDragon>();
             float height = dragon ? dragon.patrolHeight : 20f;
             var clearance = BakeFlightClearance(centers, distance, height);
+            var ceiling = BakeFlightCeiling(centers, distance);
             var departures = new float[checkpoints.Length];
+            float span = dragon ? Mathf.Max(22f, dragon.transform.lossyScale.x * 1.185f) : 22f;
             for (int i = 1; i < departures.Length - 1; i++)
-                departures[i] = BakeDeparture(centers, distance, route.ground, checkpoints[i], height, crests[i]);
+                departures[i] = BakeDeparture(centers, distance, ceiling, route.ground, checkpoints[i], height, ref crests[i], span);
             var shelters = BakeShelters(route.shelterMarkers, route.ground);
             Undo.RecordObject(route, "Bake Qinglong patrol");
-            route.SetBakedPath(centers, checkpoints, crests, clearance, departures, shelters);
+            route.SetBakedPath(centers, checkpoints, crests, clearance, ceiling, departures, shelters);
             EditorUtility.SetDirty(route);
             EditorSceneManager.MarkSceneDirty(route.gameObject.scene);
             return $"Qinglong patrol: {centers.Length} samples, {distance[^1]:F1} m. Stations [{string.Join(", ", checkpoints.Select(s => s.ToString("F1")))}]. Rim [{string.Join(", ", crests.Select(s => s.ToString("F1")))}]. Shelter bindings {shelters.Count(s => s.roofWidth > 0 || s.stone)}/{shelters.Length}.";
@@ -80,9 +82,13 @@ namespace TanShadow.EditorTools
             var measured = new Vector2[points.Length];
             for (int i = 0; i < points.Length; i++)
             {
-                Vector3 origin = points[i] + Vector3.up * height;
                 Vector3 side = Vector3.Cross(Vector3.up, FlatForward(points, distance, distance[i]));
-                measured[i] = new Vector2(FlightRoom(origin, -side), FlightRoom(origin, side));
+                for (int offset = -11; offset <= 11; offset += 11)
+                {
+                    Vector3 origin = points[i] + Vector3.up * (height + offset);
+                    Vector2 room = new(FlightRoom(origin, -side), FlightRoom(origin, side));
+                    measured[i] = offset == -11 ? room : Vector2.Min(measured[i], room);
+                }
             }
             var safe = new Vector2[points.Length];
             for (int i = 0; i < points.Length; i++)
@@ -94,12 +100,46 @@ namespace TanShadow.EditorTools
             return safe;
         }
 
+        static float[] BakeFlightCeiling(Vector3[] points, float[] distance)
+        {
+            var rim = new float[points.Length];
+            for (int i = 0; i < points.Length; i++)
+            {
+                Vector3 p = points[i];
+                Vector3 side = Vector3.Cross(Vector3.up, FlatForward(points, distance, distance[i]));
+                float left = 0f, right = 0f;
+                for (float y = 20f; y <= 92f; y += 2f)
+                {
+                    Vector3 origin = new(p.x, y, p.z);
+                    if (Physics.Raycast(origin, -side, 53f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) left = y;
+                    if (Physics.Raycast(origin, side, 53f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) right = y;
+                }
+                rim[i] = Mathf.Max(p.y + 18f, Mathf.Min(left, right) - 9f);
+            }
+            var result = new float[rim.Length];
+            for (int i = 0; i < result.Length; i++)
+            {
+                result[i] = rim[i];
+                for (int j = Mathf.Max(0, i - 7); j <= Mathf.Min(rim.Length - 1, i + 7); j++)
+                    result[i] = Mathf.Min(result[i], rim[j] + Mathf.Abs(distance[j] - distance[i]) * .37f);
+            }
+            return result;
+        }
+
         static float FlightRoom(Vector3 origin, Vector3 direction) => Physics.SphereCast(origin, 3.8f, direction,
             out var hit, 13f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? Mathf.Max(0f, hit.distance - 1.8f) : 11f;
 
-        static float BakeDeparture(Vector3[] points, float[] distance, Collider floor, float station, float height, float crest)
+        static float BakeDeparture(Vector3[] points, float[] distance, float[] ceiling, Collider floor, float station, float height, ref float crest, float span)
         {
-            Vector3 start = Sample(points, distance, station) + Vector3.up * height;
+            Vector3 FlightCenter(float s)
+            {
+                var p = Sample(points, distance, s);
+                int index = Array.BinarySearch(distance, s);
+                if (index < 0) index = Mathf.Clamp(~index, 1, ceiling.Length - 1);
+                p.y = Mathf.Min(p.y + height, ceiling[index] - 4f);
+                return p;
+            }
+            Vector3 start = FlightCenter(station);
             Vector3 forward = FlatForward(points, distance, station);
             Vector3 side = Vector3.Cross(Vector3.up, forward);
             var eyes = new List<Vector3>();
@@ -114,35 +154,50 @@ namespace TanShadow.EditorTools
                 }
             }
 
-            float bestOffset = 0f, bestScore = float.NegativeInfinity;
+            float bestOffset = 0f, bestScore = float.NegativeInfinity, bestCrest = crest;
+            int liftAttempts = span > 30f ? 3 : 0;
             for (int sign = -1; sign <= 1; sign += 2)
             {
                 float wall = Physics.Raycast(start, side * sign, out var hit, 90f, Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Ignore) ? hit.distance : 24f;
                 for (float width = Mathf.Max(30f, wall + 9f); width <= 86f; width += 4f)
+                for (int lift = 0; lift <= liftAttempts; lift++)
                 {
                     float offset = width * sign;
+                    float candidateCrest = crest + lift * 5f;
                     int blocked = 0;
-                    float score = -width * .035f;
-                    for (int i = 1; i < 40; i++)
+                    float score = -width * .035f - lift * 4f;
+                    for (int direction = -1; direction <= 1; direction += 2)
                     {
-                        Vector3 point = QinglongPatrolRoute.DepartureArc(start, forward, crest, offset, 1, i / 40f);
-                        if (Physics.CheckSphere(point, 2.6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) blocked++;
-                        if (i < 15 || i > 25 || i % 2 != 0) continue;
-                        foreach (Vector3 eye in eyes)
+                        Vector3 Arc(float t) => QinglongPatrolRoute.DepartureArc(start, forward, candidateCrest, offset, direction, t, span);
+                        float runway = Mathf.Clamp(station - direction * (span / .74f + 7f), 5f, distance[^1] - 5f);
+                        var entry = FlightCenter(runway) - Vector3.up * 13f;
+                        var end = Arc(.65f);
+                        var heading = (end - Arc(.64f)).normalized;
+                        var landingDirection = FlatForward(points, distance, runway) * direction;
+                        for (int i = 1; i <= 32; i++)
                         {
-                            Vector3 sight = point - eye;
-                            if (Physics.Raycast(eye, sight.normalized, sight.magnitude, Physics.DefaultRaycastLayers,
-                                QueryTriggerInteraction.Ignore)) score += 1f;
+                            float t = i / 40f;
+                            Vector3 point = t <= .65f ? Arc(t) : QinglongPatrolRoute.BlendReentry(end, heading, entry, landingDirection, (t - .65f) / .15f);
+                            if (Physics.CheckSphere(point, span > 30f ? 6.5f : 2.6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) blocked++;
+                            if (i < 15 || i > 25 || i % 2 != 0) continue;
+                            foreach (Vector3 eye in eyes)
+                            {
+                                Vector3 sight = point - eye;
+                                if (Physics.Raycast(eye, sight.normalized, sight.magnitude, Physics.DefaultRaycastLayers,
+                                    QueryTriggerInteraction.Ignore)) score += 1f;
+                            }
                         }
                     }
                     score -= blocked * 50f;
                     if (score <= bestScore) continue;
                     bestScore = score;
                     bestOffset = offset;
+                    bestCrest = candidateCrest;
                 }
             }
             if (bestOffset == 0f) throw new InvalidOperationException($"No departure clearance at station {station:F1}.");
+            crest = bestCrest;
             return bestOffset;
         }
 

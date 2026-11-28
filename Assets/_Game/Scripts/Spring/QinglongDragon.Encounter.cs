@@ -39,7 +39,7 @@ namespace TanShadow.Spring
             scriptedEndU = track[track.Count - 1].u;
         }
 
-        Vector3 FloorPoint(float station) => patrolRoute.PearlAt(station) + Vector3.up * .55f;
+        Vector3 FloorPoint(float station) => patrolRoute.PearlAt(station) + Vector3.up * Mathf.Max(.55f, bodyLength * .045f);
 
         void StartScriptedMotion(ScriptedMotion motion, float duration, Vector3 start, Vector3 end, Vector3 handleA, Vector3 handleB)
         {

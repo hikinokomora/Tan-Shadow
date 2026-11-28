@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Unity.Profiling;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.Events;
@@ -245,28 +246,36 @@ namespace TanShadow.Spring
             StartFlight();
         }
 
+        static readonly ProfilerMarker PatrolUpdate = new("Qinglong Dragon Patrol");
+
         void LateUpdate()
         {
             if (!rigReady || track.Count < 2) return;
-            if (!patrolReady || scriptedMotion != ScriptedMotion.None)
-            {
-                Step(Mathf.Min(Time.deltaTime, .05f));
-                return;
-            }
-            // Keep the timed departure on the game clock through slow frames.
-            for (float remaining = Time.deltaTime; remaining > .00001f;)
-            {
-                float step = Mathf.Min(remaining, .05f);
-                Step(step);
-                remaining -= step;
-            }
+            if (Time.deltaTime <= 0f) return;
+            Step(patrolReady && scriptedMotion == ScriptedMotion.None ? Time.deltaTime : Mathf.Min(Time.deltaTime, .05f));
         }
 
         public void Step(float dt)
         {
+            if (patrolReady && scriptedMotion == ScriptedMotion.None)
+            {
+                using var sample = PatrolUpdate.Auto();
+                for (float remaining = dt; remaining > .00001f;)
+                {
+                    float step = Mathf.Min(remaining, .036f);
+                    clock += step;
+                    StepPatrol(step);
+                    remaining -= step;
+                }
+                // The spine and IK only update once for each rendered pose.
+                spineDeltaTime = dt;
+                Look(dt);
+                Pose();
+                PawIK();
+                return;
+            }
             clock += dt;
             if (scriptedMotion != ScriptedMotion.None) { StepScriptedMotion(dt); return; }
-            if (patrolReady) { StepPatrol(dt); return; }
             if (autoBehaviour) Plan();
             else if (!InManeuver) { float cs = TrackCs(headU); if (!float.IsNaN(cs)) ExtendCruise(cs, 160f); }
             Advance(dt);
@@ -1731,8 +1740,8 @@ namespace TanShadow.Spring
         void Pose()
         {
             if (!rigReady || track.Count < 2) return;
-            float ds = .5f;
             bool smoothPatrol = patrolReady && scriptedMotion == ScriptedMotion.None;
+            float ds = smoothPatrol && bodyLength > 35f ? .78f : .5f;
             int n = Mathf.CeilToInt((bodyLength + (smoothPatrol ? 10f : 4f)) / ds) + 1;
             bodyP.Clear(); bodyUp.Clear();
             float aLat = .08f * bodyLength * waveAmount, aVer = .056f * bodyLength * waveAmount, rollMax = .25f * waveAmount;
@@ -1750,7 +1759,12 @@ namespace TanShadow.Spring
                 float env = (.12f + .88f * S5(s / envLen)) * h.amp;
                 float sn = Mathf.Sin(h.phase), cs = Mathf.Cos(h.phase);
                 p += side * (aLat * env * sn) + up * (aVer * env * cs);
-                if (smoothPatrol) p = ConfinePatrolPoint(p);
+                if (smoothPatrol)
+                {
+                    p = ConfinePatrolPoint(p);
+                    if (bodyLength > 35f && p.y < 9f)
+                        p.y = Mathf.Max(p.y, patrolRoute.PearlAt(TrackCs(u)).y + Mathf.SmoothStep(.1f, 2.5f, s / 8f));
+                }
                 float roll = rollMax * env * sn;
                 bodyP.Add(p);
                 bodyUp.Add(up * Mathf.Cos(roll) - side * Mathf.Sin(roll));

@@ -10,6 +10,7 @@ Shader "TanShadow/VfxUnlit"
         [HDR] _Color ("Color", Color) = (1, 1, 1, 1)
         _Nits ("Brightness, nits", Float) = 500
         _DepthFade ("Soft intersection distance", Float) = 0
+        [HideInInspector] _SpringStyleVfx ("Use spring environment palette", Float) = 0
         [Enum(Alpha, 0, Additive, 1, Multiply, 2)] _Mode ("Mode", Float) = 0
         [HideInInspector] _SrcBlend ("", Float) = 5
         [HideInInspector] _DstBlend ("", Float) = 10
@@ -35,6 +36,7 @@ Shader "TanShadow/VfxUnlit"
 
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+            #include "Assets/_Game/Art/Materials/SpringStyle/SpringEnvironmentStyle.hlsl"
 
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
@@ -43,6 +45,7 @@ Shader "TanShadow/VfxUnlit"
             float _Nits;
             float _Mode;
             float _DepthFade;
+            float _SpringStyleVfx;
 
             struct Attributes
             {
@@ -75,6 +78,7 @@ Shader "TanShadow/VfxUnlit"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float4 c = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv) * _Color * input.color;
+                if (_SpringStyleVfx > 0.5) c.rgb = SpringStyleColor(c.rgb);
                 if (_DepthFade > 0.0)
                 {
                     float depth = LoadCameraDepth(uint2(input.positionCS.xy));

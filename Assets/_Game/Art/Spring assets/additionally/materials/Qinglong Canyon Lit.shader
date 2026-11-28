@@ -18,6 +18,7 @@ Shader "Tan Shadow/Qinglong Canyon Lit"
         [HideInInspector] _QinglongMossTint("Moss Tint", Color) = (1, 1, 1, 1)
 
         [HideInInspector] _QinglongPlantSettings("Plant Sway", Vector) = (0.05, 0.8, 0.10, 0)
+        [HideInInspector] _SpringLeafGreen("Dark foliage color correction", Float) = 0
         _Metallic("_Metallic", Range(0.0, 1.0)) = 0
         _Smoothness("Smoothness", Range(0.0, 1.0)) = 0.5
         _MaskMap("MaskMap", 2D) = "white" {}

@@ -46,6 +46,7 @@ namespace TanShadow.Spring
         [SerializeField, HideInInspector] float[] checkpoints;
         [SerializeField, HideInInspector] float[] crests;
         [SerializeField, HideInInspector] Vector2[] flightClearance;
+        [SerializeField, HideInInspector] float[] flightCeiling;
         [SerializeField, HideInInspector] float[] departureOffsets;
         [SerializeField, HideInInspector] Shelter[] shelters;
 
@@ -57,15 +58,24 @@ namespace TanShadow.Spring
         public float Crest(int i) => crests[i];
         public float DepartureOffset(int i) => departureOffsets?.Length == checkpoints.Length ? departureOffsets[i] : 32f;
 
-        public static Vector3 DepartureArc(Vector3 start, Vector3 forward, float crest, float offset, int direction, float t)
+        public static Vector3 DepartureArc(Vector3 start, Vector3 forward, float crest, float offset, int direction, float t, float span = 22f)
         {
             float outside = Ease((t - .11f) / .23f) * Ease((.89f - t) / .23f);
-            float rise = Ease(t / .27f) * Ease((1f - t) / .27f);
-            float along = Mathf.Sin(2f * Mathf.PI * t) * Mathf.Lerp(3f, 22f, outside);
+            bool largeDragon = span > 30f;
+            float rise = Ease(t / (largeDragon ? .19f : .27f)) * Ease((1f - t) / (largeDragon ? .23f : .27f));
+            float along = Mathf.Sin(2f * Mathf.PI * t) * Mathf.Lerp(3f, span, outside);
             Vector3 side = Vector3.Cross(Vector3.up, forward);
             Vector3 point = start + forward * (direction * along) + side * (offset * outside);
-            point.y = Mathf.Lerp(start.y, crest + 7f, rise);
+            point.y = Mathf.Lerp(start.y, crest + (largeDragon ? 24f : 7f), rise);
             return point;
+        }
+
+        public static Vector3 BlendReentry(Vector3 from, Vector3 fromDirection, Vector3 entry, Vector3 entryForward, float t)
+        {
+            float u = 1f - t;
+            Vector3 b = from + fromDirection * 23f;
+            Vector3 c = entry - entryForward * 18f + Vector3.up * 16f;
+            return u * u * u * from + 3f * u * u * t * b + 3f * u * t * t * c + t * t * t * entry;
         }
 
         static float Ease(float value)
@@ -102,6 +112,16 @@ namespace TanShadow.Spring
             return Vector2.Lerp(flightClearance[i - 1], flightClearance[i], Mathf.InverseLerp(distance[i - 1], distance[i], station));
         }
 
+        public float FlightCeiling(float station)
+        {
+            if (flightCeiling?.Length != distance.Length) return 42f;
+            station = Mathf.Clamp(station, 0f, Length);
+            int i = Array.BinarySearch(distance, station);
+            if (i >= 0) return flightCeiling[i];
+            i = ~i;
+            return Mathf.Lerp(flightCeiling[i - 1], flightCeiling[i], Mathf.InverseLerp(distance[i - 1], distance[i], station));
+        }
+
         public float NearestStation(Vector3 point)
         {
             float best = float.PositiveInfinity, result = 0f;
@@ -121,7 +141,7 @@ namespace TanShadow.Spring
         }
 
 #if UNITY_EDITOR
-        public void SetBakedPath(Vector3[] centers, float[] boundaries, float[] rim, Vector2[] clearance, float[] exits, Shelter[] cover)
+        public void SetBakedPath(Vector3[] centers, float[] boundaries, float[] rim, Vector2[] clearance, float[] ceiling, float[] exits, Shelter[] cover)
         {
             pearlCenters = centers;
             distance = new float[centers.Length];
@@ -130,6 +150,7 @@ namespace TanShadow.Spring
             checkpoints = boundaries;
             crests = rim;
             flightClearance = clearance;
+            flightCeiling = ceiling;
             departureOffsets = exits;
             shelters = cover;
         }

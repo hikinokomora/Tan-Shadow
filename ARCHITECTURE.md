@@ -3137,6 +3137,8 @@ VariantSwitch
 
 Пост-профили (`ShadowTan → Setup → Art → Setup Autumn Post Processing`, `AutumnPostProcessingSetup.cs`): `PP_Autumn_Gameplay_Warm` — глобальный Alive (нейтральная база, Split Toning, Color Curves, Chromatic Aberration 0,03, DoF Off, SSAO 0,40); `PP_Autumn_Stalking` — оверлей на локальном Volume `PP_Autumn_Stalking` (тропа и арена, вес 0 в покое; переключение на `Stalking`→`Pounce` пока не подключено); `PP_Autumn_Dead` — оверлей после победы (ассет, не назначен). Оверлеи переопределяют только перечисленные параметры. Проверка пипеткой (`autumn_pass3_after_*`): стебли рощи H 50–56°, S 32–42 %, V 43–57 %; песок, камни, металл — в пределах ±15 % по каналам с поправкой на свет.
 
+Чёрная зона за спиной спавна: `Entrance_Fix/Entrance_BlackFog` — HDRP Local Volumetric Fog, albedo black, mean free path 0,05 м, Overwrite, размер 5×5×6,6 м, локальный центр (0; 3,5; −3,3). Меню `ShadowTan → Setup → Art → Autumn Entrance Black Fog` воспроизводит зону и включает `supportVolumetrics` активного HDRP-ассета (в Performant было выключено). `Capture Autumn Entrance Black Fog` снимает `autumn_blackfog_back/forward.png`: задняя стена скрыта, обзор вперёд открыт. Проверено в Edit Mode, не в Play Mode.
+
 #### Зима — `Atmosphere_Winter_Fog` и `Atmosphere_Winter_Blizzard`
 Сдержанная холодная схема: ясность форм на ближнем плане, растворение дальних холмов в каменно-сером тумане. Описание погоды — §13.4.9.
 

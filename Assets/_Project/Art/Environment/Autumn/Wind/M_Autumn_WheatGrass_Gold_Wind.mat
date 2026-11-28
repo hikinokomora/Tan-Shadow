@@ -137,7 +137,7 @@ Material:
     - _ZTestTransparent: 4
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.8415476, g: 0.8154502, b: 1.0797919, a: 1}
+    - _BaseColor: {r: 1.4458121, g: 1.3712893, b: 1.4842092, a: 1}
     - _DoubleSidedConstants: {r: 1, g: 1, b: -1, a: 0}
     - _EmissionColor: {r: 1, g: 1, b: 1, a: 1}
     - _EmissiveColor: {r: 0, g: 0, b: 0, a: 1}

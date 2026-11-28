@@ -250,16 +250,16 @@ namespace ShadowTan.EditorTools.Narrative
             var prevHint = BuildNavHint(nav.transform, "Prev", "A", 0f, mirrorArrow: false);
             var nextHint = BuildNavHint(nav.transform, "Next", "D", 100f, mirrorArrow: true);
 
-            // Подсказка последнего слайда: внизу справа, напротив A/D.
+            // Подсказка последнего слайда: слева вверху, на уровне SkipHold (зеркально ему).
             var cont = new GameObject("ContinueHint", typeof(RectTransform), typeof(CanvasGroup));
             cont.transform.SetParent(root.transform, false);
             var contRt = (RectTransform)cont.transform;
-            contRt.anchorMin = contRt.anchorMax = contRt.pivot = new Vector2(1f, 0f);
-            contRt.anchoredPosition = new Vector2(-48f, 56f);
-            contRt.sizeDelta = new Vector2(760f, 80f);
-            var contRu = NewText("HintRu", cont.transform, 28, TextAnchor.LowerRight);
+            contRt.anchorMin = contRt.anchorMax = contRt.pivot = new Vector2(0f, 1f);
+            contRt.anchoredPosition = new Vector2(48f, -40f);
+            contRt.sizeDelta = new Vector2(720f, 90f);
+            var contRu = NewText("HintRu", cont.transform, 28, TextAnchor.LowerLeft);
             Rect(contRu.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero);
-            var contZh = NewText("HintZh", cont.transform, 22, TextAnchor.UpperRight);
+            var contZh = NewText("HintZh", cont.transform, 22, TextAnchor.UpperLeft);
             Rect(contZh.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(0f, -4f));
             var continueHint = cont.AddComponent<ContinueHint>();
             Assign(continueHint, ("hintRu", contRu), ("hintZh", contZh));

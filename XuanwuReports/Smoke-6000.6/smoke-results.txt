@@ -1,0 +1,31 @@
+PASS scene Xuanwu_Work_Test created and saved
+PASS SceneGuard rejects other scenePath — Xuanwu: Open explicit Xuanwu_Work copy; config scenePath must match. No play mode.
+PASS route: flat plane → no failures —  samples=99; failures=0; sampled geometry ONLY; controller/camera/roll/reverse playtest mandatory.
+PASS route: plane removed → no ground — samples=99; failures=99; sampled geometry ONLY; controller/camera/roll/reverse playtest mandatory.
+PASS route: obstacle cube → capsule obstruction — samples=99; failures=8; sampled geometry ONLY; controller/camera/roll/reverse playtest mandatory.
+PASS route: 50° slope → slope failures — samples=99; failures=99; sampled geometry ONLY; controller/camera/roll/reverse playtest mandatory.
+PASS shape: invalid config (1 point) rejected — Xuanwu: Fill route/controller/layer metrics; invalid config
+PASS shape: copy assigned, original TerrainData unchanged — err='' copy=Assets/XuanwuGenerated/TerrainData.asset originalMax=0
+PASS shape: route raised, protected area untouched — route h=3.00 protected h=0.00
+PASS shape: Undo restores original TerrainData reference — Assets/Test/OriginalTerrain.asset
+PASS placement: empty ID rejected — Xuanwu: Invalid/duplicate IDs or transforms
+PASS placement: duplicate ID rejected — Xuanwu: Invalid/duplicate IDs or transforms
+PASS placement: one prefab created
+PASS placement: repeat does not duplicate
+PASS placement: Undo removes root/instance, user object kept
+PASS snow: copy painted, weights sum to 1, original untouched — err='' maxDev=8.940697E-08 originalSame=True
+PASS snow: more snow on flat than on steep — flat snow=1.00 steep snow=0.64
+PASS snow: 3 layers rejected — Xuanwu: Requires exactly two assigned layers and <=1024 alphamap; valid angles
+PASS import: original outside XuanwuGenerated rejected — Xuanwu: Select copied textures under Assets/XuanwuGenerated; no original imports changed
+PASS import: copy capped to 2048 + mipmaps, original unchanged
+PASS material: original outside XuanwuGenerated rejected — Xuanwu: Select copied materials under Assets/XuanwuGenerated
+PASS material: K1 applied to copy only — err='' copy=RGBA(0.780, 0.820, 0.880, 1.000) original=RGBA(1.000, 1.000, 1.000, 1.000)
+PASS backdrop: created, no collider
+PASS backdrop: repeated ID rejected — Xuanwu: Backdrop ID exists
+PASS backdrop: mesh asset survives scene reload — Assets/XuanwuGenerated/XuanwuGenerated_Backdrop_B1.asset
+PASS lab: additive lab scene created, original scene not dirtied
+PASS asset audit report written — Rock mesh count=1 LODGroups=0 colliders=1
+PASS scene audit report written
+PASS performance inventory report written
+PASS capture refuses outside Play Mode — Xuanwu: Enter Play Mode on work copy and choose Game View/control camera first
+TOTAL pass=30 fail=0

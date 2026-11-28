@@ -1,0 +1,265 @@
+// Smoke-тесты инструментов Xuanwu по scripts/README.md — только для изолированной тестовой копии проекта.
+// Запуск: Unity -batchmode -projectPath <копия> -executeMethod XuanwuSmoke.Main
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public static class XuanwuSmoke
+{
+    const string ScenePath = "Assets/Test/Xuanwu_Work_Test.unity";
+    static readonly StringBuilder Out = new StringBuilder();
+    static readonly List<string> Errors = new List<string>();
+    static int pass, fail;
+    static string cfgDir, reportDir;
+
+    static void OnLog(string m, string st, LogType t)
+    {
+        if (m.StartsWith("Xuanwu") && (t == LogType.Error || t == LogType.Exception)) Errors.Add(m);
+    }
+
+    static void Check(string name, bool ok, string detail = "")
+    {
+        if (ok) pass++; else fail++;
+        Out.AppendLine((ok ? "PASS " : "FAIL ") + name + (detail != "" ? " — " + detail : ""));
+    }
+
+    static string Run(string menu, string json = null)
+    {
+        Errors.Clear();
+        if (json != null)
+        {
+            var p = Path.Combine(cfgDir, Guid.NewGuid().ToString("N") + ".json");
+            File.WriteAllText(p, json);
+            Environment.SetEnvironmentVariable("XUANWU_SMOKE_CONFIG", p);
+        }
+        else Environment.SetEnvironmentVariable("XUANWU_SMOKE_CONFIG", null);
+        if (!EditorApplication.ExecuteMenuItem(menu)) Errors.Add("menu not found: " + menu);
+        return string.Join(" | ", Errors);
+    }
+
+    static string LatestReport(string prefix)
+    {
+        if (!Directory.Exists(reportDir)) return "";
+        var f = Directory.GetFiles(reportDir, prefix + "_*.txt").OrderBy(x => x).LastOrDefault();
+        return f == null ? "" : File.ReadAllText(f);
+    }
+
+    static string V(Vector3 v) => $"{{\"x\":{v.x},\"y\":{v.y},\"z\":{v.z}}}";
+
+    static string RouteJson(Vector3[] pts, float castUp = 2, float castDown = 3, float maxSlope = 40, string areas = "[]",
+                            float halfWidth = 1, float shoulder = 1, string scene = ScenePath) =>
+        "{\"scenePath\":\"" + scene + "\",\"points\":[" + string.Join(",", pts.Select(V)) + "],\"halfWidth\":" + halfWidth +
+        ",\"shoulder\":" + shoulder + ",\"step\":0.5,\"maxSlope\":" + maxSlope + ",\"maxStep\":0.3,\"radius\":0.35,\"height\":1.7,\"castUp\":" +
+        castUp + ",\"castDown\":" + castDown + ",\"groundMask\":1,\"obstacleMask\":1,\"protectedAreas\":" + areas + "}";
+
+    public static void Main()
+    {
+        Application.logMessageReceived += OnLog;
+        Environment.SetEnvironmentVariable("XUANWU_SMOKE_CONFIRM", "1");
+        cfgDir = Path.Combine(Path.GetTempPath(), "xuanwu_smoke_cfg");
+        Directory.CreateDirectory(cfgDir);
+        reportDir = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "XuanwuReports");
+        try { Tests(); }
+        catch (Exception e) { fail++; Out.AppendLine("CRASH " + e); }
+        Out.AppendLine($"TOTAL pass={pass} fail={fail}");
+        File.WriteAllText(Path.Combine(Directory.GetParent(Application.dataPath).FullName, "smoke-results.txt"), Out.ToString());
+        Debug.Log("SMOKE RESULTS\n" + Out);
+        EditorApplication.Exit(fail == 0 ? 0 : 1);
+    }
+
+    static void Tests()
+    {
+        // ---------- Сцена Xuanwu_Work_Test: Terrain 33×33, плоскость, капсула, две копии материалов ----------
+        if (!AssetDatabase.IsValidFolder("Assets/Test")) AssetDatabase.CreateFolder("Assets", "Test");
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        var original = new TerrainData { heightmapResolution = 33, alphamapResolution = 64, size = new Vector3(32, 10, 32) };
+        AssetDatabase.CreateAsset(original, "Assets/Test/OriginalTerrain.asset");
+        var terrainGo = Terrain.CreateTerrainGameObject(original);
+        terrainGo.name = "Test Terrain";
+        var terrain = terrainGo.GetComponent<Terrain>();
+        var plane = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        plane.name = "Route Plane";
+        plane.transform.position = new Vector3(-50, 0, 0);
+        plane.transform.localScale = new Vector3(2, 1, 2);
+        var capsule = new GameObject("Capsule");
+        var cc = capsule.AddComponent<CharacterController>(); cc.radius = 0.35f; cc.height = 1.7f;
+        capsule.transform.position = new Vector3(-55, 1, 8);   // в стороне от маршрута z=0
+        var user = new GameObject("UserObject (must survive)");
+        var shader = Shader.Find("Standard");
+        var matA = new Material(shader) { name = "M_TestA" }; AssetDatabase.CreateAsset(matA, "Assets/Test/M_TestA.mat");
+        var matB = new Material(shader) { name = "M_TestB" }; AssetDatabase.CreateAsset(matB, "Assets/Test/M_TestB.mat");
+        EditorSceneManager.SaveScene(scene, ScenePath);
+        Check("scene Xuanwu_Work_Test created and saved", SceneManager.GetActiveScene().path == ScenePath);
+
+        // ---------- SceneGuard ----------
+        var other = RouteJson(new[] { new Vector3(-58, 0, 0), new Vector3(-42, 0, 0) }, scene: "Assets/Other/Level.unity");
+        string e = Run("Tools/Xuanwu/02 Validate route JSON", other);
+        Check("SceneGuard rejects other scenePath", e.Contains("Xuanwu_Work"), e);
+
+        // ---------- Route ----------
+        var routePts = new[] { new Vector3(-58, 0, 0), new Vector3(-42, 0, 0) };
+        e = Run("Tools/Xuanwu/02 Validate route JSON", RouteJson(routePts));
+        var rep = LatestReport("route");
+        Check("route: flat plane → no failures", e == "" && rep.Contains("failures=0"), e + " " + FirstLine(rep));
+
+        plane.SetActive(false);
+        e = Run("Tools/Xuanwu/02 Validate route JSON", RouteJson(routePts));
+        rep = LatestReport("route");
+        Check("route: plane removed → no ground", rep.Contains("no ground") && !rep.Contains("failures=0"), FirstLine(rep));
+        plane.SetActive(true);
+
+        var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        cube.transform.position = new Vector3(-50, 0.9f, 0);
+        Run("Tools/Xuanwu/02 Validate route JSON", RouteJson(routePts));
+        rep = LatestReport("route");
+        Check("route: obstacle cube → capsule obstruction", rep.Contains("capsule obstruction"), FirstLine(rep));
+        UnityEngine.Object.DestroyImmediate(cube);
+
+        plane.transform.rotation = Quaternion.Euler(0, 0, 50);
+        Run("Tools/Xuanwu/02 Validate route JSON", RouteJson(routePts, castUp: 15, castDown: 30));
+        rep = LatestReport("route");
+        Check("route: 50° slope → slope failures", rep.Contains("slope") && !rep.Contains("failures=0"), FirstLine(rep));
+        plane.transform.rotation = Quaternion.identity;
+        EditorSceneManager.SaveScene(scene);
+
+        // ---------- Shape terrain ----------
+        Selection.activeGameObject = terrainGo;
+        e = Run("Tools/Xuanwu/03 Shape terrain from route JSON", RouteJson(new[] { new Vector3(2, 3, 16) }));
+        Check("shape: invalid config (1 point) rejected", e.Contains("invalid config"), e);
+
+        var protectedArea = "[{\"center\":{\"x\":16,\"y\":0,\"z\":16},\"size\":{\"x\":4,\"y\":1,\"z\":4}}]";
+        e = Run("Tools/Xuanwu/03 Shape terrain from route JSON",
+                RouteJson(new[] { new Vector3(2, 3, 16), new Vector3(30, 3, 16) }, areas: protectedArea, halfWidth: 2, shoulder: 2));
+        var copy = terrain.terrainData;
+        float originalMax = original.GetHeights(0, 0, 33, 33).Cast<float>().Max();
+        float atRoute = copy.GetHeight(4, 16);              // ~ x=4, z=16 (вне защищённой зоны)
+        float atProtected = copy.GetHeight(16, 16);         // центр защищённой зоны
+        Check("shape: copy assigned, original TerrainData unchanged",
+              e == "" && copy != original && originalMax == 0f && AssetDatabase.GetAssetPath(copy).StartsWith("Assets/XuanwuGenerated/"),
+              $"err='{e}' copy={AssetDatabase.GetAssetPath(copy)} originalMax={originalMax}");
+        Check("shape: route raised, protected area untouched", atRoute > 2.5f && atProtected == 0f, $"route h={atRoute:F2} protected h={atProtected:F2}");
+        Undo.PerformUndo();
+        Check("shape: Undo restores original TerrainData reference", terrain.terrainData == original,
+              AssetDatabase.GetAssetPath(terrain.terrainData));
+
+        // ---------- Placement ----------
+        var proto = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        PrefabUtility.SaveAsPrefabAsset(proto, "Assets/Test/Rock.prefab");
+        UnityEngine.Object.DestroyImmediate(proto);
+        string P(string id) => "{\"id\":\"" + id + "\",\"prefab\":\"Assets/Test/Rock.prefab\",\"position\":" + V(new Vector3(-50, 0, 5)) +
+                               ",\"euler\":" + V(Vector3.zero) + ",\"scale\":" + V(Vector3.one) + "}";
+        string L(params string[] ps) => "{\"scenePath\":\"" + ScenePath + "\",\"rootName\":\"XuanwuGenerated_Test\",\"placements\":[" + string.Join(",", ps) + "]}";
+        e = Run("Tools/Xuanwu/04 Place prefabs from JSON", L(P("")));
+        Check("placement: empty ID rejected", e.Contains("Invalid"), e);
+        e = Run("Tools/Xuanwu/04 Place prefabs from JSON", L(P("R1"), P("R1")));
+        Check("placement: duplicate ID rejected", e.Contains("duplicate"), e);
+        e = Run("Tools/Xuanwu/04 Place prefabs from JSON", L(P("R1")));
+        GameObject root() => SceneManager.GetActiveScene().GetRootGameObjects().FirstOrDefault(o => o.name == "XuanwuGenerated_Test");
+        Check("placement: one prefab created", e == "" && root() != null && root().transform.childCount == 1, e);
+        e = Run("Tools/Xuanwu/04 Place prefabs from JSON", L(P("R1")));
+        Check("placement: repeat does not duplicate", e == "" && root() != null && root().transform.childCount == 1, e);
+        for (int i = 0; i < 3 && root() != null; i++) Undo.PerformUndo();
+        Check("placement: Undo removes root/instance, user object kept", root() == null && GameObject.Find("UserObject (must survive)") != null);
+
+        // ---------- Snow ----------
+        var la = new TerrainLayer { name = "L_Snow" }; AssetDatabase.CreateAsset(la, "Assets/Test/L_Snow.terrainlayer");
+        var lb = new TerrainLayer { name = "L_Rock" }; AssetDatabase.CreateAsset(lb, "Assets/Test/L_Rock.terrainlayer");
+        original.terrainLayers = new[] { la, lb };
+        var heights = new float[33, 33];
+        for (int z = 0; z < 33; z++) for (int x = 0; x < 33; x++) heights[z, x] = x > 16 ? (x - 16) / 16f : 0f;   // справа крутой склон
+        original.SetHeights(0, 0, heights);
+        AssetDatabase.SaveAssets();
+        var originalAlpha = original.GetAlphamaps(0, 0, original.alphamapResolution, original.alphamapResolution);
+        terrain.terrainData = original;
+        Selection.activeGameObject = terrainGo;
+        string snow = "{\"scenePath\":\"" + ScenePath + "\",\"snowLayer\":0,\"rockLayer\":1,\"startAngle\":20,\"endAngle\":55,\"seed\":17}";
+        e = Run("Tools/Xuanwu/08 Paint slope snow JSON", snow);
+        var sd = terrain.terrainData;
+        int n = sd.alphamapResolution;
+        var a = sd.GetAlphamaps(0, 0, n, n);
+        float maxDev = 0; for (int z = 0; z < n; z++) for (int x = 0; x < n; x++) maxDev = Mathf.Max(maxDev, Mathf.Abs(a[z, x, 0] + a[z, x, 1] - 1));
+        var after = original.GetAlphamaps(0, 0, n, n);
+        bool origSame = true; for (int z = 0; z < n && origSame; z++) for (int x = 0; x < n; x++) if (after[z, x, 0] != originalAlpha[z, x, 0]) { origSame = false; break; }
+        Check("snow: copy painted, weights sum to 1, original untouched", e == "" && sd != original && maxDev < 1e-4f && origSame,
+              $"err='{e}' maxDev={maxDev} originalSame={origSame}");
+        float flat = a[n / 2, 4, 0], steep = a[n / 2, n - 5, 0];
+        Check("snow: more snow on flat than on steep", flat > steep, $"flat snow={flat:F2} steep snow={steep:F2}");
+        var lc = new TerrainLayer { name = "L_Extra" }; AssetDatabase.CreateAsset(lc, "Assets/Test/L_Extra.terrainlayer");
+        original.terrainLayers = new[] { la, lb, lc };
+        terrain.terrainData = original;
+        e = Run("Tools/Xuanwu/08 Paint slope snow JSON", snow);
+        Check("snow: 3 layers rejected", e.Contains("exactly two"), e);
+
+        // ---------- Import / Material ----------
+        var tex = new Texture2D(64, 64); var png = tex.EncodeToPNG();
+        File.WriteAllBytes("Assets/Test/T_Original.png", png);
+        if (!AssetDatabase.IsValidFolder("Assets/XuanwuGenerated")) AssetDatabase.CreateFolder("Assets", "XuanwuGenerated");
+        if (!AssetDatabase.IsValidFolder("Assets/XuanwuGenerated/Test")) AssetDatabase.CreateFolder("Assets/XuanwuGenerated", "Test");
+        File.WriteAllBytes("Assets/XuanwuGenerated/Test/T_Copy.png", png);
+        AssetDatabase.Refresh();
+        foreach (var path in new[] { "Assets/Test/T_Original.png", "Assets/XuanwuGenerated/Test/T_Copy.png" })
+        { var ti = (TextureImporter)AssetImporter.GetAtPath(path); ti.maxTextureSize = 4096; ti.mipmapEnabled = false; ti.SaveAndReimport(); }
+        Selection.objects = new UnityEngine.Object[] { AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Test/T_Original.png") };
+        e = Run("Tools/Xuanwu/06 Prepare selected copied textures");
+        Check("import: original outside XuanwuGenerated rejected", e.Contains("XuanwuGenerated"), e);
+        Selection.objects = new UnityEngine.Object[] { AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/XuanwuGenerated/Test/T_Copy.png") };
+        e = Run("Tools/Xuanwu/06 Prepare selected copied textures");
+        var copyImp = (TextureImporter)AssetImporter.GetAtPath("Assets/XuanwuGenerated/Test/T_Copy.png");
+        var origImp = (TextureImporter)AssetImporter.GetAtPath("Assets/Test/T_Original.png");
+        Check("import: copy capped to 2048 + mipmaps, original unchanged",
+              e == "" && copyImp.maxTextureSize == 2048 && copyImp.mipmapEnabled && origImp.maxTextureSize == 4096 && !origImp.mipmapEnabled, e);
+
+        Selection.objects = new UnityEngine.Object[] { matA };
+        e = Run("Tools/Xuanwu/07 Normalize selected copied rock materials");
+        Check("material: original outside XuanwuGenerated rejected", e.Contains("XuanwuGenerated"), e);
+        AssetDatabase.CopyAsset("Assets/Test/M_TestA.mat", "Assets/XuanwuGenerated/Test/M_TestA_Copy.mat");
+        var matCopy = AssetDatabase.LoadAssetAtPath<Material>("Assets/XuanwuGenerated/Test/M_TestA_Copy.mat");
+        Selection.objects = new UnityEngine.Object[] { matCopy };
+        e = Run("Tools/Xuanwu/07 Normalize selected copied rock materials");
+        var c = matCopy.GetColor("_Color");
+        Check("material: K1 applied to copy only", e == "" && Mathf.Abs(c.b - 0.88f) < 0.01f && matA.GetColor("_Color") == Color.white,
+              $"err='{e}' copy={c} original={matA.GetColor("_Color")}");
+
+        // ---------- Backdrop ----------
+        string bd = "{\"scenePath\":\"" + ScenePath + "\",\"id\":\"B1\",\"materialPath\":\"Assets/Test/M_TestB.mat\",\"position\":" +
+                    V(new Vector3(0, 0, 300)) + ",\"width\":200,\"depth\":80,\"height\":60,\"seed\":17}";
+        e = Run("Tools/Xuanwu/09 Build backdrop mesh JSON", bd);
+        var back = GameObject.Find("XuanwuGenerated_Backdrop_B1");
+        Check("backdrop: created, no collider", e == "" && back != null && back.GetComponent<Collider>() == null, e);
+        e = Run("Tools/Xuanwu/09 Build backdrop mesh JSON", bd);
+        Check("backdrop: repeated ID rejected", e.Contains("exists"), e);
+        EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
+        string meshPath = back != null ? AssetDatabase.GetAssetPath(back.GetComponent<MeshFilter>().sharedMesh) : "";
+        EditorSceneManager.OpenScene(ScenePath);
+        var back2 = GameObject.Find("XuanwuGenerated_Backdrop_B1");
+        Check("backdrop: mesh asset survives scene reload",
+              back2 != null && back2.GetComponent<MeshFilter>().sharedMesh != null && meshPath.StartsWith("Assets/XuanwuGenerated/"), meshPath);
+
+        // ---------- Material lab ----------
+        var before = SceneManager.GetActiveScene();
+        Selection.objects = new UnityEngine.Object[] { matA, matB };
+        e = Run("Tools/Xuanwu/12 Create material lab from selection");
+        Check("lab: additive lab scene created, original scene not dirtied",
+              e == "" && SceneManager.sceneCount == 2 && !before.isDirty && SceneManager.GetActiveScene() == before, e);
+        for (int i = SceneManager.sceneCount - 1; i >= 0; i--) { var s = SceneManager.GetSceneAt(i); if (s != before) EditorSceneManager.CloseScene(s, true); }
+
+        // ---------- Audits ----------
+        Selection.objects = new UnityEngine.Object[] { AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Test/Rock.prefab") };
+        e = Run("Tools/Xuanwu/05 Audit selected models");
+        Check("asset audit report written", e == "" && LatestReport("assets").Contains("tris="), FirstLine(LatestReport("assets")));
+        e = Run("Tools/Xuanwu/01 Scene audit");
+        Check("scene audit report written", e == "" && LatestReport("scene-audit").Contains("Controller"), "");
+        e = Run("Tools/Xuanwu/10 Performance inventory");
+        Check("performance inventory report written", e == "" && LatestReport("performance-inventory").Contains("renderers="), "");
+        e = Run("Tools/Xuanwu/11 Capture current Game View (Play Mode)");
+        Check("capture refuses outside Play Mode", e.Contains("Play Mode"), e);
+    }
+
+    static string FirstLine(string s) => string.IsNullOrEmpty(s) ? "(no report)" : s.Split('\n')[0];
+}

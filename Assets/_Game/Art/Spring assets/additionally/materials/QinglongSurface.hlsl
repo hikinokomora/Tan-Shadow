@@ -3,6 +3,15 @@
 
 #if defined(_QINGLONG_GROUND)
 
+TEXTURE2D(_QinglongMossColor);
+SAMPLER(sampler_QinglongMossColor);
+TEXTURE2D(_QinglongMossNormal);
+SAMPLER(sampler_QinglongMossNormal);
+TEXTURE2D(_QinglongMossMask);
+SAMPLER(sampler_QinglongMossMask);
+float4 _QinglongMossFade;
+float4 _QinglongMossTint;
+
 float3 QinglongTileHash(float2 cell)
 {
     float3 hash = frac(cell.xyx * float3(0.1031, 0.1030, 0.0973));
@@ -46,7 +55,8 @@ void QinglongSampleTile(float2 uv, float2 dx, float2 dy, float2 cell,
 
 void QinglongApplySurface(FragInputs input, inout SurfaceData surface, inout float3 normalTS, inout float3 bentNormalTS)
 {
-    const float2 uv = GetAbsolutePositionWS(input.positionRWS).xz * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw;
+    const float3 world = GetAbsolutePositionWS(input.positionRWS);
+    const float2 uv = world.xz * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw;
     // Split a regular grid into equilateral triangles. Across each edge, the two
     // shared vertices retain their samples while the third one's weight reaches zero.
     const float3 variation = QinglongGroundNoise(uv * 0.21);
@@ -73,9 +83,26 @@ void QinglongApplySurface(FragInputs input, inout SurfaceData surface, inout flo
     QinglongSampleTile(uv, dx, dy, cell + float2(0, 1), b, gb, mb);
     QinglongSampleTile(uv, dx, dy, cell + (upper ? 1.0 : 0.0), c, gc, mc);
 
-    const float2 gradient = ga * weights.x + gb * weights.y + gc * weights.z;
+    float2 gradient = ga * weights.x + gb * weights.y + gc * weights.z;
     const float2 mask = ma * weights.x + mb * weights.y + mc * weights.z;
-    const float3 vertexNormal = input.tangentToWorld[2];
+    const float3 vertexNormal = normalize(input.tangentToWorld[2]);
+
+    const float2 mossUV = world.xz * 0.44;
+    const float breakup = QinglongGroundNoise(world.xz * 1.15).x - 0.5;
+    const float height = smoothstep(_QinglongMossFade.x, _QinglongMossFade.y, world.y);
+    const float moss = saturate(height + breakup * height * (1 - height) * 1.4)
+                       * smoothstep(0.70, 0.88, vertexNormal.y);
+    #if defined(SHADER_STAGE_RAY_TRACING)
+        #define QINGLONG_MOSS_SAMPLE(map) SAMPLE_TEXTURE2D_LOD(map, sampler##map, mossUV, 0)
+    #else
+        #define QINGLONG_MOSS_SAMPLE(map) SAMPLE_TEXTURE2D(map, sampler##map, mossUV)
+    #endif
+    const float3 mossColor = QINGLONG_MOSS_SAMPLE(_QinglongMossColor).rgb;
+    const float3 mossNormal = UnpackNormalScale(QINGLONG_MOSS_SAMPLE(_QinglongMossNormal), 0.64);
+    const float2 mossMask = QINGLONG_MOSS_SAMPLE(_QinglongMossMask).ga;
+    #undef QINGLONG_MOSS_SAMPLE
+
+    gradient = lerp(gradient, -mossNormal.xy / max(mossNormal.z, 0.25), moss);
     const float3 worldGradient = SurfaceGradientFromVolumeGradient(vertexNormal, float3(gradient.x, 0, gradient.y));
     #if defined(SURFACE_GRADIENT)
         normalTS = worldGradient;
@@ -87,7 +114,37 @@ void QinglongApplySurface(FragInputs input, inout SurfaceData surface, inout flo
     surface.metallic = 0;
     surface.ambientOcclusion = lerp(_AORemapMin, _AORemapMax, mask.x);
     surface.perceptualSmoothness = lerp(_SmoothnessRemapMin, _SmoothnessRemapMax, mask.y);
+    const float mossValue = saturate(dot(mossColor, float3(0.2126, 0.7152, 0.0722)) * 5.2);
+    const float3 green = lerp(float3(0.038, 0.128, 0.020), float3(0.145, 0.335, 0.045), mossValue);
+    surface.baseColor = lerp(surface.baseColor, green * _QinglongMossTint.rgb, moss);
+    surface.ambientOcclusion = lerp(surface.ambientOcclusion, lerp(0.68, 1, mossMask.x), moss);
+    surface.perceptualSmoothness = lerp(surface.perceptualSmoothness, lerp(0.16, 0.37, mossMask.y), moss);
     bentNormalTS = normalTS;
+}
+
+#elif defined(_QINGLONG_GRASS)
+
+void QinglongApplySurface(FragInputs input, inout SurfaceData surface, inout float3 normalTS, inout float3 bentNormalTS)
+{
+    const float height = saturate(input.texCoord0.x);
+    const float variety = saturate(input.texCoord0.y);
+    const float3 root = lerp(float3(0.023, 0.108, 0.01), float3(0.062, 0.19, 0.014), variety);
+    const float3 leaf = lerp(float3(0.078, 0.36, 0.024), float3(0.20, 0.54, 0.035), variety);
+    const float3 tip = lerp(float3(0.18, 0.50, 0.055), float3(0.33, 0.66, 0.073), variety);
+    surface.baseColor = lerp(lerp(root, leaf, smoothstep(0.04, 0.63, height)),
+                             tip, smoothstep(0.63, 1.0, height));
+    surface.ambientOcclusion = lerp(0.7, 1.0, height);
+    surface.perceptualSmoothness = 0.29;
+    surface.metallic = 0;
+}
+
+#elif defined(_QINGLONG_FOLIAGE)
+
+void QinglongApplySurface(FragInputs input, inout SurfaceData surface, inout float3 normalTS, inout float3 bentNormalTS)
+{
+    const float3 color = surface.baseColor;
+    const float luminance = dot(color, float3(0.2126, 0.7152, 0.0722));
+    surface.baseColor = max(0, luminance + (color - luminance) * 1.22) * 1.13;
 }
 
 #else

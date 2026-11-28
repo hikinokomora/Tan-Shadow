@@ -343,6 +343,16 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     RAY_TRACING_OPTIONAL_ALPHA_TEST_PASS
 }
 #if !defined(SHADER_STAGE_RAY_TRACING)
+    #if defined(_QINGLONG_GRASS) || defined(_QINGLONG_FOLIAGE)
+        #define ApplyVertexModification QinglongLitVertexModification
+    #endif
     #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitDataMeshModification.hlsl"
+    #if defined(_QINGLONG_GRASS)
+        #undef ApplyVertexModification
+        #include "QinglongGrassWind.hlsl"
+    #elif defined(_QINGLONG_FOLIAGE)
+        #undef ApplyVertexModification
+        #include "QinglongFoliageWind.hlsl"
+    #endif
 #endif
 #endif // #ifndef LAYERED_LIT_SHADER

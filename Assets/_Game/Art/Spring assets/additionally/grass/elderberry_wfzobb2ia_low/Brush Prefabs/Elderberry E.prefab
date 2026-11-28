@@ -42,26 +42,27 @@ LODGroup:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6098579684161589543}
-  serializedVersion: 2
+  serializedVersion: 3
   m_LocalReferencePoint: {x: 0.05811137, y: 0.34709352, z: -0.073486865}
   m_Size: 1.1890329
-  m_FadeMode: 0
+  m_FadeMode: 1
   m_AnimateCrossFading: 0
   m_LastLODIsBillboard: 0
   m_LODs:
-  - screenRelativeHeight: 0.14
-    fadeTransitionWidth: 0
+  - screenRelativeHeight: 0.085
+    fadeTransitionWidth: 0.24
     renderers:
     - renderer: {fileID: 4434530035649626884}
   - screenRelativeHeight: 0.055
-    fadeTransitionWidth: 0
+    fadeTransitionWidth: 0.24
     renderers:
     - renderer: {fileID: 127710210036460649}
   - screenRelativeHeight: 0.012
-    fadeTransitionWidth: 0
+    fadeTransitionWidth: 0.24
     renderers:
     - renderer: {fileID: 5796811491708062682}
   m_Enabled: 1
+  m_GlobalIlluminationLOD: 0
 --- !u!1001 &1586430780388372717
 PrefabInstance:
   m_ObjectHideFlags: 0

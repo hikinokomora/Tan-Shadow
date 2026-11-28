@@ -34,7 +34,7 @@ namespace ShadowTan.EditorTools
         static readonly string[] LeafVariants = { Bamboo, BambooFaded, "#A39556", "#8E8A50" };
 
         // Экспозиция подобрана по кадру: освещённый песок ≈ #D8C18E, средний тон рощи — оливковый.
-        const float FixedExposure = 11.5f;
+        internal const float FixedExposure = 11.35f;
         // Небо (HDRISky из профиля HDRP по умолчанию, 11 EV) светлее: «спокойное небо» и больше амбиента в рощах.
         const float SkyExposure = 12.3f;
 
@@ -119,24 +119,13 @@ namespace ShadowTan.EditorTools
                 exposure.mode.Override(ExposureMode.Fixed);
                 exposure.fixedExposure.Override(FixedExposure);
             }
-            var defaults = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/HDRPDefaultResources/DefaultSettingsVolumeProfile.asset");
-            if (defaults != null && defaults.TryGet(out HDRISky defaultSky))
-            {
-                if (!profile.TryGet(out HDRISky sky))
-                {
-                    sky = profile.Add<HDRISky>(true);
-                    sky.hideFlags = HideFlags.HideInHierarchy;
-                    AssetDatabase.AddObjectToAsset(sky, profile);
-                }
-                sky.hdriSky.Override(defaultSky.hdriSky.value);
-                sky.exposure.Override(SkyExposure);
-            }
+            SetSky(profile);
             if (profile.TryGet(out ColorAdjustments color))
             {
                 color.colorFilter.Override(Color.white);
                 color.hueShift.Override(0f);
                 color.saturation.Override(0f);
-                color.contrast.Override(9f);
+                color.contrast.Override(7f);
                 color.postExposure.Override(0f);
             }
             if (profile.TryGet(out WhiteBalance balance))
@@ -153,7 +142,7 @@ namespace ShadowTan.EditorTools
                 smh.midtones.Override(neutral);
                 smh.highlights.Override(neutral);
             }
-            if (profile.TryGet(out Bloom bloom)) bloom.tint.Override(Color.white);
+            if (profile.TryGet(out Bloom bloom)) bloom.tint.Override(Linear("#FFF6E4"));
             if (profile.TryGet(out Fog fog))
             {
                 // Тёплая дымка вдали остаётся, но реже и тусклее: не заливает кадр золотом.
@@ -161,8 +150,8 @@ namespace ShadowTan.EditorTools
                 fog.colorMode.Override(FogColorMode.ConstantColor);
                 fog.color.Override(haze * 1.2f);
                 fog.tint.Override(Color.white);
-                fog.albedo.Override(haze);
-                fog.meanFreePath.Override(190f);
+                fog.albedo.Override(Linear("#C9B99E"));
+                fog.meanFreePath.Override(210f);
             }
             foreach (var component in profile.components) EditorUtility.SetDirty(component);
             EditorUtility.SetDirty(profile);
@@ -174,8 +163,24 @@ namespace ShadowTan.EditorTools
                 if (volume.name == "TripoProp_Finish") volume.weight = 0f;
             }
             report.Add($"Palette (GDD-AU): culm atlas {string.Join(" ", CulmVariants)}; leaf atlas {string.Join(" ", LeafVariants)}; " +
-                       $"PP filter → white, WB → 0, SMH → neutral (was w 0.96/1/1 = ×5), exposure EV {FixedExposure}, sky {SkyExposure} EV, fog #D6C6A6 ×1.2 mfp 190; " +
+                       $"PP filter → white, WB → 0, SMH → neutral (was w 0.96/1/1 = ×5), exposure EV {FixedExposure}, sky {SkyExposure} EV, fog #D6C6A6 ×1.2 mfp 210; " +
                        $"active global volumes: {globals}.\n  " + string.Join("\n  ", notes));
+        }
+
+        internal static void SetSky(VolumeProfile profile)
+        {
+            var defaults = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/HDRPDefaultResources/DefaultSettingsVolumeProfile.asset");
+            if (defaults != null && defaults.TryGet(out HDRISky defaultSky))
+            {
+                if (!profile.TryGet(out HDRISky sky))
+                {
+                    sky = profile.Add<HDRISky>(true);
+                    sky.hideFlags = HideFlags.HideInHierarchy;
+                    AssetDatabase.AddObjectToAsset(sky, profile);
+                }
+                sky.hdriSky.Override(defaultSky.hdriSky.value);
+                sky.exposure.Override(SkyExposure);
+            }
         }
 
         static Material Load(string path) =>

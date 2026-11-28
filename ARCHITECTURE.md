@@ -2375,7 +2375,7 @@ Monument_Base    — блокаут монумента (≤5 м, квадрат�
 
 | Шаг | Что делает |
 |---|---|
-| 1 Terrain | Террейн 100×290 м с началом в (20, 0, −40); утоптанная полоса ×3 по формуле `AutumnPolishPass.BakeTerrain`; 490-метровый `Forest floor beyond terrain` выключен |
+| 1 Terrain | Террейн 100×290 м с началом в (20, 0, −40); утоптанная полоса ×3 по формуле `AutumnPolishPass.BakeTerrain`; неровности земли — размах 0,4 м (±0,2 м от нуля, `AutumnFixPass.Bumps`), тропа и подножие насыпи ровные (`BumpMask`); 490-метровый `Forest floor beyond terrain` выключен |
 | 2 Widen Trail | 30 чанков `ForestBake_Chunk_Left/Right` перепекаются от кромки x=70±3,45: 3 редких ряда (30 %, без нижнего яруса листьев, без стеблей на линии взгляда к `AmbushPoint_Trail_*`), 3 средних (70 %), плотная стена с закрытыми щелями на уровне глаз. Трава у кромки 45 % высоты в полосе глаз тигра. `AmbushPoint_Trail_*` и `BaihuTuning.trailEyesSideOffset` = 4,4 м |
 | 3 Prune Bamboo | Легаси `Bamboo_Giant_*` за чёрным задником и в редких рядах выключены, `ForestBake_Grove_*` перепечены; стебли `Entrance_ClearingCulm/Leaves` за задником вырезаны |
 | 4 Backdrop | `BambooBackdrop_Black/Loop` — одна замкнутая лента за лесом (поляна r25,5 · тропа ±10,55 · арена r35, высота 8,3–11,5 м), HDRP/Unlit 0,008, без теней и коллайдеров |

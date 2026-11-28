@@ -183,13 +183,60 @@ namespace ShadowTan.EditorTools
             }
 
             data.SetAlphamaps(0, 0, weights);
+            data.SetHeights(0, 0, Bumps(data));
             EditorUtility.SetDirty(data);
             terrain.Flush();
 
             // Земля за пределами террейна закрыта чёрным задником и лесом — лишний 490-метровый плейн не нужен.
             var floor = c.Props.Find("Arena Polish/Forest depth/Forest floor beyond terrain");
             if (floor != null) floor.gameObject.SetActive(false);
-            c.Report.Add($"Terrain: {TerrainSize.x}x{TerrainSize.z} m at {TerrainOrigin}; trail tread x3 from z>=4.");
+            c.Report.Add($"Terrain: {TerrainSize.x}x{TerrainSize.z} m at {TerrainOrigin}; trail tread x3 from z>=4; " +
+                         $"ground bumps {BumpRange} m peak-to-peak, trail and mound footprint flat.");
+        }
+
+        // Неровности земли: полный размах BumpRange, центр на нулевой высоте — объекты, поставленные по y = 0,
+        // уходят в землю или висят не больше чем на половину размаха. Тропа и подножие насыпи ровные:
+        // по тропе не должно быть препятствий (ARCHITECTURE §13.3.1), насыпь стоит на абсолютной высоте.
+        const float BumpRange = 0.4f;
+
+        // Высоты абсолютные, а не добавочные: повторный запуск даёт тот же рельеф. Нормировка по сетке — размах ровно BumpRange.
+        static float[,] Bumps(TerrainData data)
+        {
+            int res = data.heightmapResolution;
+            var noise = new float[res, res];
+            float lo = float.MaxValue, hi = float.MinValue;
+            for (int iz = 0; iz < res; iz++)
+            for (int ix = 0; ix < res; ix++)
+            {
+                float x = TerrainOrigin.x + TerrainSize.x * ix / (res - 1f);
+                float z = TerrainOrigin.z + TerrainSize.z * iz / (res - 1f);
+                float n = 0.55f * Mathf.PerlinNoise(x * 0.11f + 61.3f, z * 0.11f + 7.9f) +
+                          0.30f * Mathf.PerlinNoise(x * 0.27f + 12.6f, z * 0.27f + 40.1f) +
+                          0.15f * Mathf.PerlinNoise(x * 0.61f + 88.2f, z * 0.61f + 3.3f);
+                noise[iz, ix] = n;
+                lo = Mathf.Min(lo, n);
+                hi = Mathf.Max(hi, n);
+            }
+
+            var heights = new float[res, res];
+            for (int iz = 0; iz < res; iz++)
+            for (int ix = 0; ix < res; ix++)
+            {
+                float x = TerrainOrigin.x + TerrainSize.x * ix / (res - 1f);
+                float z = TerrainOrigin.z + TerrainSize.z * iz / (res - 1f);
+                float t = (noise[iz, ix] - lo) / Mathf.Max(hi - lo, 0.0001f);
+                heights[iz, ix] = BumpRange * (t - 0.5f) * BumpMask(x, z) / TerrainSize.y;
+            }
+            return heights;
+        }
+
+        static float BumpMask(float x, float z)
+        {
+            float trail = Fade(HalfWidth + 0.5f, HalfWidth + 2.5f, Mathf.Abs(x - CenterX));
+            float dx = Mathf.Max(0f, Mathf.Max(MoundMinX - x, x - MoundMaxX));
+            float dz = Mathf.Max(0f, Mathf.Max(WallZ - z, z - MoundMaxZ));
+            float mound = Fade(0f, 2.5f, Mathf.Sqrt(dx * dx + dz * dz));
+            return Mathf.Min(trail, mound);
         }
 
         // Формула AutumnPolishPass.BakeTerrain (проверено: совпадает с текущим alphamap до 0.002),

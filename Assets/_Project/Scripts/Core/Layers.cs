@@ -16,6 +16,7 @@ namespace ShadowTan.Core
         public const string Lava = "Lava";
         public const string CameraOnly = "CameraOnly";
         public const string Interactable = "Interactable";
+        public const string Vegetation = "Vegetation";
 
         public const int GroundIndex = 3;
         public const int WallIndex = 6;
@@ -30,5 +31,6 @@ namespace ShadowTan.Core
         public const int LavaIndex = 15;
         public const int CameraOnlyIndex = 16;
         public const int InteractableIndex = 17;
+        public const int VegetationIndex = 18;
     }
 }

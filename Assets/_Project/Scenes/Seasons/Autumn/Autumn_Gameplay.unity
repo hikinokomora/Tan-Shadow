@@ -57942,6 +57942,7 @@ Transform:
   - {fileID: 192983361}
   - {fileID: 2087352164}
   - {fileID: 828818516}
+  - {fileID: 866903871}
   m_Father: {fileID: 2082935584}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &336941617
@@ -147017,6 +147018,58 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5413990935794377562, guid: cbd5c984c109c28448e8673abb1a30e5, type: 3}
   m_PrefabInstance: {fileID: 866209509}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &866903870
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 866903871}
+  - component: {fileID: 866903872}
+  m_Layer: 0
+  m_Name: Autumn_GPU_Grass
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &866903871
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 866903870}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 336936628}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &866903872
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 866903870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b035f1d2088f413eacbfe4c5c54a816, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ShadowTan.Gameplay.Autumn::ShadowTan.Gameplay.Autumn.AutumnGpuGrass
+  data: {fileID: 11400000, guid: 3096b37cca3624c85b0b162c6f967378, type: 2}
+  actor: {fileID: 866945553}
+  replacedRoots:
+  - {fileID: 2068339420}
+  nearDistance: 22
+  middleDistance: 48
+  drawDistance: 115
+  interactionRadius: 1.35
 --- !u!4 &866945553 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8664620598411594382, guid: efc262163d3fd32469d6396be6714d20, type: 3}

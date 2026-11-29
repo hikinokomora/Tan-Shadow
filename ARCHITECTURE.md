@@ -2021,6 +2021,19 @@ Pearl.приУдареМечом(удар):
 - [ ] Четвёртый удар вызывает падение дракона, вспышку и превращение в грейбокс. Жемчужина, вода, растения исчезают; небо серое; от дракона остаются изогнутая форма и силуэт головы.
 - [ ] После победы героиня сама возвращается в центр.
 
+#### 13.1.14 Оптимизация сцены `Spring_Qinglong`
+
+Отдельный слой поверх сцены, исходные объекты не меняются. Корень `Spring_Qinglong_Optimization` (последний в корнях сцены: `SpringCanyonBuilder` обращается к корням по индексу) с компонентом `SpringOptimizationLayer`. Собирает и переключает `Tools/Tan Shadow/Spring/Optimization/` (`Audit Scene`, `Build Batches`, `Toggle Optimization`, `Revert Optimization`), код — `Scripts/Editor/SpringQinglongOptimization.cs`, ассеты — `Art/Spring/Optimization/Generated/`.
+
+| Что | Как |
+|---|---|
+| Скалы без LOD | GPU-инстансинг (`SpringInstanceSet`), LOD на каждый инстанс по доле экрана; LOD0 — исходный меш, LOD1/LOD2 — встроенный `MeshLodUtility` |
+| Тени скал | Объединённые теневые прокси `Batches/Shadow_*` (чанки 60 м, LOD1/LOD2, один материал, `ShadowsOnly`) |
+| Плющ, орхидеи | Объединённые чанки `Batches/Chunk_*` без децимации, одна ступень `LODGroup` |
+| Исходники | Скрыты временным `forceRenderingOff` (не сериализуется); коллайдеры, `Renderer.enabled`, иерархия не меняются |
+
+Не входят в слой: `Painted Foliage` (видимость ведёт `QinglongFoliage`), `Canyon Ground`, лужи, крыши и камни укрытий маршрута (`QinglongPatrolRouteBaker` ищет их по `Renderer.enabled`), всё со своими скриптами, `Animator`, частицами, `MaterialPropertyBlock`. Когда в сцену добавят `DeadWorld` (§13.1.8): чанки плюща должны попасть в `aliveOnly`, а скалы-инстансы `DeadWorld` не увидит — слою понадобится серый материал по событию победы. Цифры и ограничения — `Docs/SPRING_QINGLONG_OPTIMIZATION_HANDOFF.md`.
+
 ### 13.2 Лето · Чжуцюэ · Пепельное кольцо
 
 #### 13.2.1 Уровень (GDD-SU §04–05)

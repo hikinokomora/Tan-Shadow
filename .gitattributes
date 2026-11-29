@@ -177,3 +177,7 @@ Assets/_Project/Art/Environment/Autumn/Location/Terrain/*.asset binary !eol -uni
 
 # Preserve the bytes of the baked Unity database.
 "Assets/_Game/TestMotionmatching 1/Data/MotionDatabase.asset" binary !eol -unity-yaml !linguist-language
+
+# Large baked assets Unity stores as binary: eol normalisation truncates them (spring grass tiles were corrupted).
+"Assets/_Game/Art/Materials/SpringStyle/Canyon Grass Tiles.asset" binary !eol -unity-yaml !linguist-language
+Assets/_Game/Art/Spring/Optimization/Generated/** binary !eol -unity-yaml !linguist-language

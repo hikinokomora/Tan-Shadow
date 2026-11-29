@@ -12,6 +12,8 @@ namespace ShadowTan.Player
         [SerializeField] PlayerController player;
         [SerializeField] PlayerMotor motor;
         [SerializeField] PlayerQuery query;
+        [Tooltip("Инерция тела при висе (§9.6.8); пусто — героиня жёстко повторяет якорь")]
+        [SerializeField] HangPhysics hangPhysics;
         [Tooltip("Точка, от которой ищется зацеп; пусто — грудь героини")]
         [SerializeField] Transform probe;
         [SerializeField] LayerMask grabMask = 1 << ShadowTan.Core.Layers.GrabPointIndex;
@@ -31,6 +33,9 @@ namespace ShadowTan.Player
         Quaternion anchorStartRotation;
         Quaternion playerStartRotation;
         float snapElapsed;
+        Vector3 gripLocal;
+        Vector3 lastAnchorPosition;
+        Vector3 anchorVelocity;
 
         public bool IsAttached => IsAlive(current) && anchor != null && current.Anchor != null;
         public IGrabTarget CurrentTarget => IsAttached ? current : null;
@@ -41,6 +46,7 @@ namespace ShadowTan.Player
             if (player == null) player = GetComponent<PlayerController>();
             if (motor == null) motor = GetComponent<PlayerMotor>();
             if (query == null) query = GetComponent<PlayerQuery>();
+            if (hangPhysics == null) hangPhysics = GetComponent<HangPhysics>();
             if (probe == null) probe = transform;
         }
 
@@ -86,6 +92,8 @@ namespace ShadowTan.Player
             anchorStartRotation = anchor.rotation;
             playerStartRotation = transform.rotation;
             snapElapsed = 0f;
+            lastAnchorPosition = anchor.position;
+            anchorVelocity = Vector3.zero;
 
             motor?.Suspend(true);
             current.Shaken += OnShaken;
@@ -104,12 +112,28 @@ namespace ShadowTan.Player
 
             if (current.Mode != GrabMode.FlyWithTarget) return;
 
+            if (deltaTime > 0f) anchorVelocity = (anchor.position - lastAnchorPosition) / deltaTime;
+            lastAnchorPosition = anchor.position;
+
+            // Хват всегда в якоре, физика задаёт только наклон тела: иначе руки отрывались бы
+            // от быстро летящей цели на шаг физики.
+            if (hangPhysics != null && hangPhysics.IsActive)
+            {
+                var swing = hangPhysics.BodyRotation;
+                transform.SetPositionAndRotation(anchor.position - swing * gripLocal, swing);
+                return;
+            }
+
             snapElapsed += deltaTime;
             var t = snapTime <= 0f ? 1f : Mathf.Clamp01(snapElapsed / snapTime);
             var targetPosition = anchor.position + anchor.rotation * hangLocalOffset;
 
             transform.position = Vector3.Lerp(snapFrom, targetPosition, t);
             transform.rotation = anchor.rotation * (Quaternion.Inverse(anchorStartRotation) * playerStartRotation);
+
+            if (t < 1f || hangPhysics == null || !hangPhysics.enabled) return;
+            gripLocal = Quaternion.Inverse(transform.rotation) * (anchor.position - transform.position);
+            hangPhysics.Begin(anchor, gripLocal, anchorVelocity);
         }
 
         public void Detach(GrabReleaseReason reason)
@@ -126,10 +150,22 @@ namespace ShadowTan.Player
                 target.OnReleased();
             }
 
+            var releaseVelocity = hangPhysics != null && hangPhysics.IsActive ? hangPhysics.End() : Vector3.zero;
+            StandUpright();
             motor?.Suspend(false);
             motor?.Warp(transform.position);
+            motor?.Launch(releaseVelocity);
 
             EventBus.Publish(new PlayerReleased(target, reason));
+        }
+
+        // На весу героиня наклоняется вместе с якорем и раскачкой; на земле остаётся только курс.
+        void StandUpright()
+        {
+            var forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
+            if (forward.sqrMagnitude < 0.0001f) forward = Vector3.ProjectOnPlane(-transform.up, Vector3.up);
+            if (forward.sqrMagnitude < 0.0001f) return;
+            transform.rotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
         }
 
         void OnShaken()

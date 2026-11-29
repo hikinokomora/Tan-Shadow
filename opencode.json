@@ -1,0 +1,17 @@
+{
+  "mcp": {
+    "servers": {
+      "tripo": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "tripo-cli",
+          "mcp",
+          "--toolset",
+          "full"
+        ]
+      }
+    }
+  }
+}

@@ -81,6 +81,35 @@ namespace ShadowTan.EditorTools
             Debug.Log("ShadowTan: PlayerConfig и поверхности созданы в Assets/_Project/Data");
         }
 
+        // Инерция тела при висе (§9.6.8): HangPhysics на корне героини и ссылка из GrabController.
+        [MenuItem("ShadowTan/Setup/Player/Add Hang Physics")]
+        public static void AddHangPhysics()
+        {
+            const string prefabPath = "Assets/_Project/Prefabs/Player/Heroine.prefab";
+            var prefab = PrefabUtility.LoadPrefabContents(prefabPath);
+            try
+            {
+                var hang = prefab.GetComponent<HangPhysics>();
+                if (hang == null) hang = prefab.AddComponent<HangPhysics>();
+
+                var grab = prefab.GetComponent<GrabController>();
+                if (grab != null)
+                {
+                    var serialized = new SerializedObject(grab);
+                    serialized.FindProperty("hangPhysics").objectReferenceValue = hang;
+                    serialized.ApplyModifiedPropertiesWithoutUndo();
+                }
+
+                PrefabUtility.SaveAsPrefabAsset(prefab, prefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(prefab);
+            }
+
+            Debug.Log("ShadowTan: HangPhysics добавлен в " + prefabPath);
+        }
+
         [MenuItem("ShadowTan/Setup/Configure Layers")]
         public static void ConfigureLayers()
         {

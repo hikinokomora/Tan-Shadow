@@ -29,10 +29,6 @@ namespace TanShadow.Spring
         Vector3 patrolTangent;
         Vector3 openingStart;
         float orbitRadius, orbitSign, orbitTurns;
-        readonly Vector3[] priorSpineDirections = new Vector3[19];
-        readonly Vector3[] priorSpineUps = new Vector3[20];
-        bool hasSpineHistory;
-        float spineDeltaTime;
         Quaternion flightStartRotation;
         bool patrolReady;
         Transform jaw;
@@ -85,7 +81,7 @@ namespace TanShadow.Spring
             track.Clear();
             hist.Clear();
             headU = speed = phase = 0f;
-            hasSpineHistory = false;
+            ResetSpine();
             upCur = Vector3.up;
             amp = 1f;
             dir = 1;
@@ -390,99 +386,19 @@ namespace TanShadow.Spring
             patrolTangent = tangent;
             Vector3 level = Vector3.ProjectOnPlane(Vector3.up, tangent);
             Vector3 before = TrackTangent(headU - 2.5f, 1.1f);
-            float bank = Mathf.Clamp(Vector3.SignedAngle(before, tangent, Vector3.up) * 1.8f, -42f, 42f);
+            // Крен — только от рыскания: полный 3D-угол подмешивал тангаж, и знак метался у 180°.
+            Vector3 beforeFlat = Hz(before), tangentFlat = Hz(tangent);
+            float yawWeight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.1f, .4f, Mathf.Min(beforeFlat.magnitude, tangentFlat.magnitude)));
+            float bank = Mathf.Clamp(Vector3.SignedAngle(beforeFlat, tangentFlat, Vector3.up) * 1.8f, -42f, 42f) * yawWeight;
             float levelWeight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.08f, .45f, level.magnitude));
             Vector3 want = Quaternion.AngleAxis(-bank, tangent) * level;
-            float correction = Vector3.SignedAngle(transported, want, tangent);
+            float correction = Vector3.SignedAngle(transported, want, tangent) * (1f - Mathf.Exp(-dt * 4f));
             upCur = Quaternion.AngleAxis(Mathf.Clamp(correction, -85f * dt, 85f * dt) * levelWeight, tangent) * transported;
             phase += 2f * Mathf.PI * (headU - old) / Wavelength(Mathf.Min(speed, cruiseSpeed * 2.2f));
             float energy = Mathf.Lerp(1f, .35f, Mathf.InverseLerp(cruiseSpeed, cruiseSpeed * 3f, speed));
             amp = Mathf.Lerp(amp, Mathf.Lerp(energy, .15f, low), 1f - Mathf.Exp(-dt * 3f));
             if (headU > old) hist.Add(new Hist { u = headU, phase = phase, amp = amp, up = upCur });
             Trim();
-        }
-
-        Vector3 SmoothPatrolPosition(float u, float distanceBehindHead)
-        {
-            Vector3 center = TrackPos(u);
-            Vector3 smooth = center * .40f + (TrackPos(u - 1.45f) + TrackPos(u + 1.45f)) * .225f +
-                (TrackPos(u - 2.9f) + TrackPos(u + 2.9f)) * .075f;
-            return Vector3.Lerp(center, smooth, Mathf.SmoothStep(0f, 1f, distanceBehindHead / 2.9f));
-        }
-
-        void SmoothPatrolSpine()
-        {
-            Vector3 previous = (J[1] - J[0]).normalized;
-            float directionBlend = 1f - Mathf.Exp(-spineDeltaTime * 13f);
-            if (hasSpineHistory)
-                previous = Vector3.RotateTowards(priorSpineDirections[0],
-                    Vector3.Slerp(priorSpineDirections[0], previous, directionBlend), 4.15f * spineDeltaTime, 0f).normalized;
-            Vector3 up = Vector3.ProjectOnPlane(jointUp[0], previous).normalized;
-            if (up.sqrMagnitude < .01f) up = Vector3.ProjectOnPlane(upCur, previous).normalized;
-            if (hasSpineHistory)
-                up = Vector3.ProjectOnPlane(Vector3.Slerp(priorSpineUps[0], up, directionBlend), previous).normalized;
-            jointUp[0] = up;
-            priorSpineUps[0] = up;
-            float floor = bodyLength > 35f ? patrolRoute.PearlAt(patrolStation).y + 3.65f : float.NegativeInfinity;
-            float floorAtHead = Mathf.Min(J[0].y - .12f, floor);
-            Vector3 planar = Flat(previous);
-            if (Vector3.Dot(J[0] - nearGate, nearForward) < 22f && Vector3.Dot(planar, nearForward) < 0f)
-                planar = Flat(Vector3.ProjectOnPlane(planar, nearForward) + nearForward * .22f);
-            if (-Vector3.Dot(J[0] - farGate, farForward) < 22f && Vector3.Dot(planar, farForward) > 0f)
-                planar = Flat(Vector3.ProjectOnPlane(planar, farForward) - farForward * .22f);
-            float floorWeight = 1f - S5((J[0].y - floor) / 9f);
-            for (int i = 1; i < J.Length; i++)
-            {
-                float length = chord[i - 1];
-                Vector3 raw = J[i] - J[i - 1];
-                float maxBend = Mathf.Clamp(length / Mathf.Max(2.75f, bodyLength * .14f), .16f, .48f);
-                if (floorWeight > 0f && i >= 4 && J[i - 1].y < floor + 3.8f)
-                {
-                    Vector3 raised = planar + Vector3.up * Mathf.Lerp(.74f, 1.65f, floorWeight);
-                    raw = Vector3.Lerp(raw.normalized, raised.normalized,
-                        floorWeight * S5((i - 3f) / 3f) * (1f - S5((J[i - 1].y - floor) / 3.8f)));
-                }
-                Vector3 goal = raw.sqrMagnitude > .0001f ? raw.normalized : previous;
-                if (hasSpineHistory)
-                    goal = Vector3.Slerp(priorSpineDirections[i - 1], goal, i <= 3 ? directionBlend : directionBlend * .75f);
-                Vector3 tangent = i == 1 ? previous : Vector3.RotateTowards(previous, goal, maxBend, 0f);
-                if (i > 1 && bodyLength > 35f && J[i - 1].y < floor + length)
-                {
-                    // Ease floor clearance in from the head and keep the bend constraint
-                    // when the tail bridges the old path and the rising head.
-                    float clearance = Mathf.Lerp(floorAtHead, floor, S5(i / 8f));
-                    float minimumY = Mathf.Clamp((clearance - J[i - 1].y) / length, -1f, .65f);
-                    if (tangent.y < minimumY)
-                    {
-                        Vector3 horizontal = Flat(tangent);
-                        Vector3 lifted = horizontal * Mathf.Sqrt(1f - minimumY * minimumY) + Vector3.up * minimumY;
-                        tangent = Vector3.RotateTowards(previous, lifted, maxBend, 0f);
-                    }
-                }
-                if (i > 1 && patrolPhase != PatrolPhase.Departure && J[i - 1].y > 35f)
-                {
-                    // Limit the resolved segment as well as the guide. Angular smoothing can
-                    // otherwise keep the long tail above a lower section of the canyon lip.
-                    Vector3 candidate = J[i - 1] + tangent * length;
-                    float ceiling = patrolRoute.FlightCeiling(patrolRoute.NearestStation(candidate)) - 1.25f;
-                    float vertical = Mathf.Max(-.9f, (ceiling - J[i - 1].y) / length);
-                    if (vertical < tangent.y)
-                    {
-                        Vector3 horizontal = Flat(tangent);
-                        tangent = horizontal * Mathf.Sqrt(1f - vertical * vertical) + Vector3.up * vertical;
-                    }
-                }
-                J[i] = J[i - 1] + tangent * length;
-                up = Quaternion.FromToRotation(previous, tangent) * up;
-                Vector3 hint = Vector3.ProjectOnPlane(jointUp[i], tangent);
-                float angle = Vector3.SignedAngle(up, hint, tangent);
-                float maxTwist = 10f * length;
-                up = Quaternion.AngleAxis(Mathf.Clamp(angle, -maxTwist, maxTwist), tangent) * up;
-                jointUp[i] = up;
-                priorSpineDirections[i - 1] = tangent;
-                previous = tangent;
-            }
-            hasSpineHistory = true;
         }
 
         Vector3 ConfinePatrolPoint(Vector3 point)

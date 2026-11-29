@@ -2,6 +2,7 @@ using UnityEngine;
 
 #if UNITY_EDITOR
 using UnityEditor;
+using UnityEditor.SceneManagement;
 #endif
 
 namespace ShadowTan.Player
@@ -50,6 +51,10 @@ namespace ShadowTan.Player
         void Sample()
         {
             if (!previewInEditor || Application.isPlaying || idleClip == null) return;
+            // В превью-сцене (LoadPrefabContents, режим префаба) AnimationMode подменяет сохраняемые
+            // значения: Animator записывался в префаб выключенным.
+            var scene = gameObject.scene;
+            if (!scene.IsValid() || EditorSceneManager.IsPreviewScene(scene)) return;
             if (animator == null) animator = GetComponentInChildren<Animator>();
             if (animator == null) return;
 

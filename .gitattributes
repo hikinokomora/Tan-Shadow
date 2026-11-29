@@ -191,3 +191,7 @@ Assets/_Project/Art/Environment/Autumn/Location/Terrain/*.asset binary !eol -uni
 # Generated winter terrains and meshes are binary; text normalization strips bytes from them.
 Assets/XuanwuGenerated/**/*.asset binary !eol -unity-yaml !linguist-language
 Docs/Xuanwu/**/*.asset binary !eol -unity-yaml !linguist-language
+
+# Large baked assets Unity stores as binary: eol normalisation truncates them (spring grass tiles were corrupted).
+"Assets/_Game/Art/Materials/SpringStyle/Canyon Grass Tiles.asset" binary !eol -unity-yaml !linguist-language
+Assets/_Game/Art/Spring/Optimization/Generated/** binary !eol -unity-yaml !linguist-language

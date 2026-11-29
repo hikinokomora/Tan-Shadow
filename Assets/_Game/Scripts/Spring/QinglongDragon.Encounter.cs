@@ -45,11 +45,14 @@ namespace TanShadow.Spring
         {
             pushArmed = pushTriggered = rolling = false;
             lookQ = Quaternion.identity;
+            // Кривая начинается на самом пути у headU: старт в HeadPosition (с волной тела) давал излом
+            // на стыке, и каждый сустав, проходя его, щёлкал.
+            start = TrackPos(headU);
             int cut = IndexAt(headU) + 1;
             track.RemoveRange(cut, track.Count - cut);
             Append(start, float.NaN, fastSpeed);
             scriptedStartU = headU = track[track.Count - 1].u;
-            const int samples = 100;
+            const int samples = 240;
             for (int i = 1; i <= samples; i++)
             {
                 float t = i / (float)samples, a = 1f - t;
@@ -68,7 +71,8 @@ namespace TanShadow.Spring
         {
             if (ScriptedMotionDone)
             {
-                if (scriptedMotion == ScriptedMotion.Fall) Pose();
+                // Держим последнюю позу и после броска: иначе позвоночник забирает Animator, и хвост прыгает.
+                Pose();
                 return;
             }
             scriptedTime = Mathf.Min(scriptedTime + dt, scriptedDuration);

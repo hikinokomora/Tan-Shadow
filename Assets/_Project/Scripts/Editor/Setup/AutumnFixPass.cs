@@ -8,6 +8,9 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using static ShadowTan.EditorTools.AutumnVegetationBake;
+using HDAdditionalLightData = UnityEngine.Rendering.HighDefinition.HDAdditionalLightData;
+using HDRenderPipelineAsset = UnityEngine.Rendering.HighDefinition.HDRenderPipelineAsset;
+using HDShadowSettings = UnityEngine.Rendering.HighDefinition.HDShadowSettings;
 using Object = UnityEngine.Object;
 using Random = System.Random;
 
@@ -48,8 +51,11 @@ namespace ShadowTan.EditorTools
                 Backdrop(c);
                 StoneMound(c);
                 Decals(c);
+                BambooLitter(c);
+                TallGrass(c);
                 GrassStreaming(c);
                 Palette(c);
+                ForestShadows(c);
             });
         }
 
@@ -61,6 +67,10 @@ namespace ShadowTan.EditorTools
         [MenuItem(Menu + "6 Trail Decals")] public static void MenuDecals() => Run("Decals", Decals);
         [MenuItem(Menu + "7 Arena Grass Streaming")] public static void MenuGrass() => Run("Grass Streaming", GrassStreaming);
         [MenuItem(Menu + "8 Palette")] public static void MenuPalette() => Run("Palette", Palette);
+        [MenuItem(Menu + "9 Bamboo Base Litter")] public static void MenuLitter() => Run("Bamboo Litter", BambooLitter);
+        [MenuItem(Menu + "10 Tall Grass")] public static void MenuTallGrass() => Run("Tall Grass", c => { TallGrass(c); GrassStreaming(c); });
+        [MenuItem(Menu + "11 Forest Shadows")] public static void MenuShadows() => Run("Forest Shadows", ForestShadows);
+        [MenuItem(Menu + "12 Arch Bamboo")] public static void MenuArch() => Run("Arch Bamboo", Canopy);
 
         // ------------------------------------------------------------------ context
 
@@ -173,13 +183,60 @@ namespace ShadowTan.EditorTools
             }
 
             data.SetAlphamaps(0, 0, weights);
+            data.SetHeights(0, 0, Bumps(data));
             EditorUtility.SetDirty(data);
             terrain.Flush();
 
             // Земля за пределами террейна закрыта чёрным задником и лесом — лишний 490-метровый плейн не нужен.
             var floor = c.Props.Find("Arena Polish/Forest depth/Forest floor beyond terrain");
             if (floor != null) floor.gameObject.SetActive(false);
-            c.Report.Add($"Terrain: {TerrainSize.x}x{TerrainSize.z} m at {TerrainOrigin}; trail tread x3 from z>=4.");
+            c.Report.Add($"Terrain: {TerrainSize.x}x{TerrainSize.z} m at {TerrainOrigin}; trail tread x3 from z>=4; " +
+                         $"ground bumps {BumpRange} m peak-to-peak, trail and mound footprint flat.");
+        }
+
+        // Неровности земли: полный размах BumpRange, центр на нулевой высоте — объекты, поставленные по y = 0,
+        // уходят в землю или висят не больше чем на половину размаха. Тропа и подножие насыпи ровные:
+        // по тропе не должно быть препятствий (ARCHITECTURE §13.3.1), насыпь стоит на абсолютной высоте.
+        const float BumpRange = 0.4f;
+
+        // Высоты абсолютные, а не добавочные: повторный запуск даёт тот же рельеф. Нормировка по сетке — размах ровно BumpRange.
+        static float[,] Bumps(TerrainData data)
+        {
+            int res = data.heightmapResolution;
+            var noise = new float[res, res];
+            float lo = float.MaxValue, hi = float.MinValue;
+            for (int iz = 0; iz < res; iz++)
+            for (int ix = 0; ix < res; ix++)
+            {
+                float x = TerrainOrigin.x + TerrainSize.x * ix / (res - 1f);
+                float z = TerrainOrigin.z + TerrainSize.z * iz / (res - 1f);
+                float n = 0.55f * Mathf.PerlinNoise(x * 0.11f + 61.3f, z * 0.11f + 7.9f) +
+                          0.30f * Mathf.PerlinNoise(x * 0.27f + 12.6f, z * 0.27f + 40.1f) +
+                          0.15f * Mathf.PerlinNoise(x * 0.61f + 88.2f, z * 0.61f + 3.3f);
+                noise[iz, ix] = n;
+                lo = Mathf.Min(lo, n);
+                hi = Mathf.Max(hi, n);
+            }
+
+            var heights = new float[res, res];
+            for (int iz = 0; iz < res; iz++)
+            for (int ix = 0; ix < res; ix++)
+            {
+                float x = TerrainOrigin.x + TerrainSize.x * ix / (res - 1f);
+                float z = TerrainOrigin.z + TerrainSize.z * iz / (res - 1f);
+                float t = (noise[iz, ix] - lo) / Mathf.Max(hi - lo, 0.0001f);
+                heights[iz, ix] = BumpRange * (t - 0.5f) * BumpMask(x, z) / TerrainSize.y;
+            }
+            return heights;
+        }
+
+        static float BumpMask(float x, float z)
+        {
+            float trail = Fade(HalfWidth + 0.5f, HalfWidth + 2.5f, Mathf.Abs(x - CenterX));
+            float dx = Mathf.Max(0f, Mathf.Max(MoundMinX - x, x - MoundMaxX));
+            float dz = Mathf.Max(0f, Mathf.Max(WallZ - z, z - MoundMaxZ));
+            float mound = Fade(0f, 2.5f, Mathf.Sqrt(dx * dx + dz * dz));
+            return Mathf.Min(trail, mound);
         }
 
         // Формула AutumnPolishPass.BakeTerrain (проверено: совпадает с текущим alphamap до 0.002),
@@ -289,6 +346,8 @@ namespace ShadowTan.EditorTools
                 EditorUtility.SetDirty(tuning);
             }
 
+            // Перепечённые чанки снова с прокси тени только в LOD0 — возвращаем прокси во все LOD (шаг 11 делает то же для всех).
+            ShadowProxies(c, out _, out _, out _);
             c.Report.Add($"Trail width {2f * OldHalfWidth:F2} -> {2f * HalfWidth:F2} m; ambush/eyes offset {EyesOffset:F2} m; walls moved {legacyWalls}.");
         }
 
@@ -497,31 +556,43 @@ namespace ShadowTan.EditorTools
             c.Report.Add($"Trail grass: {moved} chunks moved to the new edge (x = 70 ± {HalfWidth:F2}); edge grass 45% height in the eyes band, 100% from {EyesOffset - HalfWidth + 1.3f:F2} m.");
         }
 
+        // Свод над тропой (GDD-AU: «свод из наклонённых стеблей»). Было 36 стеблей, корни у самой кромки — в окне для глаз
+        // тигра. Теперь корни за первыми редкими рядами (глубже глаз, стебли на высоте морды её не закрывают), вершины
+        // перекинуты через тропу и дальше; с каждой стороны шаг ≈ ArchSpacing. Три меша по ArchSpan м вдоль Z — вся тропа.
+        const float ArchStartZ = 9f, ArchSpan = 51f, ArchSpacing = 1.9f;
+
         static void Canopy(Context c)
         {
+            int plants = 0;
             for (int start = 0; start < 3; start++)
             {
                 Transform node = c.Find(c.Polish, $"Canopy_{start}");
                 Material[] materials = node.GetComponent<MeshRenderer>().sharedMaterials;
-                float z0 = 12.1f + start * 46f;
-                var origin = new Vector3(CenterX, 0f, z0 + 24f);
+                float z0 = ArchStartZ + start * ArchSpan;
+                var origin = new Vector3(CenterX, 0f, z0 + ArchSpan * 0.5f);
                 var random = new Random(55117 + start * 977);
                 var geometry = new Geometry(origin, 2);
-                for (int i = 0; i < 12; i++)
+                foreach (int side in new[] { -1, 1 })
+                for (float z = z0 + Range(random, 0f, ArchSpacing); z < z0 + ArchSpan;
+                     z += Range(random, ArchSpacing * 0.7f, ArchSpacing * 1.3f))
                 {
-                    float side = i % 2 == 0 ? -1f : 1f;
-                    float z = z0 + i * 3.9f + Range(random, 0.1f, 2f);
-                    var foot = new Vector3(CenterX + side * (HalfWidth + Range(random, 0.15f, 0.7f)), 0f, z);
+                    var foot = new Vector3(CenterX + side * (HalfWidth + Range(random, 1.5f, 3.0f)), 0f, z);
                     foot.y = Ground(c.Terrain, foot) - 0.09f;
                     AutumnDenseForest.AddEntrancePlant(geometry, foot, new Vector3(-side, 0f, 0f),
-                        new Vector3(-side * Range(random, 5.2f, 7.4f), 0f, Range(random, -0.69f, 0.67f)),
-                        Range(random, 10.5f, 14f), Range(random, 0.045f, 0.075f), random);
+                        new Vector3(-side * Range(random, 7f, 10.5f), 0f, Range(random, -0.9f, 0.9f)),
+                        Range(random, 11f, 15f), Range(random, 0.045f, 0.075f), random);
+                    plants++;
                 }
 
                 node.SetPositionAndRotation(origin, Quaternion.identity);
                 node.GetComponent<MeshFilter>().sharedMesh = SaveOwnMesh($"{Folder}/Canopy_{start}.asset", geometry.MakeMesh());
-                node.GetComponent<MeshRenderer>().sharedMaterials = materials;
+                var renderer = node.GetComponent<MeshRenderer>();
+                renderer.sharedMaterials = materials;
+                // Свод отбрасывает пятнистую тень на тропу: она держится на всём протяжении, а не только у камеры.
+                renderer.shadowCastingMode = ShadowCastingMode.On;
             }
+            c.Report.Add($"Arch bamboo: {plants} leaning stems over the trail (was 36), roots 1.5-3 m behind the edge, " +
+                         $"step ~{ArchSpacing} m per side, z {ArchStartZ}..{ArchStartZ + 3f * ArchSpan}; they cast shadows.");
         }
 
         static void ShiftTripoTrail(Context c)
@@ -772,12 +843,11 @@ namespace ShadowTan.EditorTools
 
             var stoneMaterial = AssetDatabase.LoadAssetAtPath<Material>(Location + "/Materials/M_Autumn_Stone.mat");
             var pebbleMaterial = AssetDatabase.LoadAssetAtPath<Material>(Location + "/Materials/M_Autumn_Pebbles.mat");
-            // Оба материала используются только насыпью: бурые камни насыпи (GDD-AU §03, «Камни» #78583D).
-            pebbleMaterial.SetColor("_BaseColor", new Color(0.56f, 0.45f, 0.33f, 1f));
+            StoneSurface(stoneMaterial, c.Report);
+            // Оба материала используются только насыпью: бурые камни насыпи (GDD-AU §03, «Камни» #78583D),
+            // подложка чуть светлее, чтобы камни на ней читались.
             pebbleMaterial.SetFloat("_NormalScale", 1.3f);
-            stoneMaterial.SetColor("_BaseColor", new Color(0.42f, 0.35f, 0.27f, 1f));
-            EditorUtility.SetDirty(pebbleMaterial);
-            EditorUtility.SetDirty(stoneMaterial);
+            AutumnFixPalette.Tint(pebbleMaterial, AutumnFixPalette.StoneBedAlbedo, c.Report);
 
             // Подложка и коллайдер ходьбы из одной высотной сетки.
             const float step = 0.35f;
@@ -819,8 +889,11 @@ namespace ShadowTan.EditorTools
             walk.gameObject.layer = LayerMask.NameToLayer("Ground");
             Component<MeshCollider>(walk.gameObject).sharedMesh = SaveOwnMesh($"{Folder}/Mound_Walk.asset", Grid(0f));
 
-            Mesh[] cobbles = AssetDatabase.LoadAllAssetsAtPath(Location + "/Models/SM_RoundedCobblePack_Fixed.fbx").OfType<Mesh>().ToArray();
-            Mesh[] pebbles = AssetDatabase.LoadAllAssetsAtPath(Location + "/Models/SM_StonesPebblesPack_Fixed.fbx").OfType<Mesh>().ToArray();
+            // Порядок подассетов FBX между сессиями редактора не гарантирован: сортируем, чтобы насыпь не менялась.
+            Mesh[] cobbles = AssetDatabase.LoadAllAssetsAtPath(Location + "/Models/SM_RoundedCobblePack_Fixed.fbx").OfType<Mesh>()
+                .OrderBy(m => m.name, StringComparer.Ordinal).ToArray();
+            Mesh[] pebbles = AssetDatabase.LoadAllAssetsAtPath(Location + "/Models/SM_StonesPebblesPack_Fixed.fbx").OfType<Mesh>()
+                .OrderBy(m => m.name, StringComparer.Ordinal).ToArray();
             if (cobbles.Length == 0 || pebbles.Length == 0) throw new InvalidOperationException("Stone packs are missing.");
 
             var random = new Random(4242);
@@ -889,8 +962,9 @@ namespace ShadowTan.EditorTools
                 new[] { stoneMaterial }, ShadowCastingMode.On, RendererFlags);
             var mediumRenderer = Render(Node(root, "Mound_Stones_Medium", Vector3.zero), SaveOwnMesh($"{Folder}/Mound_Stones_Medium.asset", Combine(medium)),
                 new[] { stoneMaterial }, ShadowCastingMode.On, RendererFlags);
+            // Мелкие камни — тем же материалом: один масштаб текстуры для всех размеров.
             var smallRenderer = Render(Node(root, "Mound_Pebbles", Vector3.zero), SaveOwnMesh($"{Folder}/Mound_Pebbles.asset", Combine(small)),
-                new[] { pebbleMaterial }, ShadowCastingMode.Off, RendererFlags);
+                new[] { stoneMaterial }, ShadowCastingMode.Off, RendererFlags);
             // Издалека (с середины тропы) остаются подложка и крупные камни.
             SetLods(root, new[]
             {
@@ -899,14 +973,18 @@ namespace ShadowTan.EditorTools
             });
             FillClearingGap(c);
 
+            // Коллайдеры переиспользуются по имени: повторный прогон не пересоздаёт объекты и не меняет сцену.
             Transform colliders = Node(root, "Mound_BoulderColliders", Vector3.zero);
-            for (int i = colliders.childCount - 1; i >= 0; i--) Object.DestroyImmediate(colliders.GetChild(i).gameObject);
+            var boulderNames = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < boulders.Count; i++)
             {
                 var node = Node(colliders, $"Boulder_{i:00}", boulders[i].center);
                 node.gameObject.layer = LayerMask.NameToLayer("Wall");
                 Component<SphereCollider>(node.gameObject).radius = boulders[i].radius;
+                boulderNames.Add(node.name);
             }
+            for (int i = colliders.childCount - 1; i >= 0; i--)
+                if (!boulderNames.Contains(colliders.GetChild(i).name)) Object.DestroyImmediate(colliders.GetChild(i).gameObject);
 
             // Дырка слева: у FootEast не было пары, со ступеней можно было уйти вдоль стены на −X.
             Transform east = c.Find(c.Clearing, "Entrance_ClearingFootEast");
@@ -928,6 +1006,55 @@ namespace ShadowTan.EditorTools
             c.Report.Add($"Stone mound: {large.Count} large (+{boulders.Count} colliders), {medium.Count} head-sized, {small.Count} pebbles, " +
                          $"{verts:N0} verts; peak {HeapY(CenterX + 4f, WallZ + 0.3f):F2} m, path {DeckY} -> 0 m over {PathEndZ - DeckFrontZ:F1} m. " +
                          "Stairs disabled; Entrance_ClearingFootWest added.");
+        }
+
+        // UV паков SM_RoundedCobblePack/SM_StonesPebblesPack — плоская проекция сверху на крошечный участок атласа
+        // (0,38…0,62), а камни отмасштабированы от 0,08 до 1,1 м: плотность текселей разная в 10 раз, бока смазаны.
+        // Вдобавок T_Cobble — мощёная кладка из разноцветных плит, и тайлинг 16×3 растягивал её в полосы.
+        // Поэтому без правки геометрии: triplanar HDRP Lit в мировых координатах (одна плотность для всех камней,
+        // швы смешиваются) и скан скалы Megascans Rock Cliff (ArtSource/Environment/Autumn/RockCliff) в его
+        // реальном масштабе 2×2 м.
+        const float StoneTileMeters = 2f;
+
+        static void StoneSurface(Material stone, List<string> report)
+        {
+            const string textures = Location + "/Textures/";
+            Texture2D Map(string file, bool srgb, bool normal)
+            {
+                string path = textures + file;
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path)
+                               ?? throw new InvalidOperationException($"Missing {path} — run make_rock_cliff.py.");
+                var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                if (importer.textureType != type || importer.sRGBTexture != srgb || importer.anisoLevel != 4)
+                {
+                    importer.textureType = type;
+                    importer.sRGBTexture = srgb;
+                    importer.anisoLevel = 4;
+                    importer.SaveAndReimport();
+                }
+                return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            }
+            stone.SetTexture("_BaseColorMap", Map("T_RockCliff_BaseColor.jpg", true, false));
+            stone.SetTexture("_NormalMap", Map("T_RockCliff_Normal.jpg", false, true));
+            stone.SetTexture("_MaskMap", Map("T_RockCliff_Mask.png", false, false));
+            stone.SetFloat("_MetallicRemapMax", 0f);
+            stone.SetFloat("_SmoothnessRemapMin", 0f);
+            stone.SetFloat("_SmoothnessRemapMax", 1f);
+            stone.SetFloat("_AORemapMin", 0f);
+            stone.SetFloat("_AORemapMax", 1f);
+            foreach (var map in new[] { "_BaseColorMap", "_NormalMap", "_MaskMap" })
+            {
+                stone.SetTextureScale(map, Vector2.one);
+                stone.SetTextureOffset(map, Vector2.zero);
+            }
+            stone.SetFloat("_UVBase", 5f); // UVBaseMapping.Triplanar
+            stone.SetFloat("_ObjectSpaceUVMapping", 0f);
+            stone.SetFloat("_TexWorldScale", 1f / StoneTileMeters);
+            stone.SetFloat("_InvTilingScale", StoneTileMeters);
+            stone.SetFloat("_NormalScale", 1.2f);
+            UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(stone);
+            AutumnFixPalette.Tint(stone, AutumnFixPalette.StoneAlbedo, report);
+            report.Add($"Stone surface: triplanar world mapping, Megascans Rock Cliff every {StoneTileMeters} m (was T_Cobble 16×3 on pack UVs).");
         }
 
         // Кольцо бамбука поляны было разорвано на западе (≈162°…198°, проём под склон старой схемы) — это и есть
@@ -997,7 +1124,7 @@ namespace ShadowTan.EditorTools
                     for (int i = 0; i < positions.Length; i++)
                     {
                         Vector3 point = matrix.MultiplyPoint3x4(positions[i]);
-                        point.y = Ground(c.Terrain, point) + 0.014f;
+                        point.y = Ground(c.Terrain, point) + 0.014f + TrailLift(point);
                         indices[i] = geometry.Vertex(point, Vector3.up, uv[i]);
                     }
                     int[] triangles = mesh.triangles;
@@ -1013,8 +1140,673 @@ namespace ShadowTan.EditorTools
                 node.GetComponent<MeshFilter>().sharedMesh = SaveOwnMesh($"{Folder}/Litter_{group.Key:00}.asset", batch);
                 node.GetComponent<MeshRenderer>().sharedMaterials = subsets.Select(s => s.Key).ToArray();
             }
-            c.Report.Add($"Trail decals: {flipped} flipped 180° and spread to ±{HalfWidth - 0.35f:F2} m; ground offset 0.014 m.");
+            DecalQuality(c);
+            c.Report.Add($"Trail decals: {flipped} flipped 180° and spread to ±{HalfWidth - 0.35f:F2} m; ground offset 0.014 m (+{TrailSurfaceLift} m over the trail surface strip).");
         }
+
+        // ------------------------------------------------------------------ 9. bamboo base litter
+
+        // Подстилка у основания бамбука: якоря — реальные основания стеблей (вершины стеблей ниже 1,2 м над землёй),
+        // от них квады сухих листьев и цветов уходят к открытому месту (тропа, поляна, арена) на 0,4–2,5 м.
+        // Центр тропы читается: там только редкие мелкие пятна. Свой контейнер Autumn_ScenePolish/BambooLitter.
+        const string LitterRoot = "BambooLitter";
+        const float BaseHeight = 1.2f, BaseSpacing = 0.4f, TrailClear = 1.2f, LitterGroup = 18f;
+        const float SandEdge = 25.6f;
+        static readonly Vector3 ClearingCenter = new Vector3(CenterX, 0f, 0f);
+        static readonly Vector3 ArenaCenter = new Vector3(CenterX, 0f, 188f);
+
+        struct LitterQuad
+        {
+            internal Vector3 Center;
+            internal float Size, Aspect, Yaw, Lift;
+            internal int Slot;
+        }
+
+        // Доля якорей с квадом сухих листьев / цветов по зонам: на тропе гуще, за травой арены реже.
+        struct LitterZone
+        {
+            internal float Dried, Flowers, Step;
+            internal LitterZone(float dried, float flowers, float step) { Dried = dried; Flowers = flowers; Step = step; }
+        }
+
+        static readonly LitterZone TrailZone = new LitterZone(0.50f, 0.38f, 0.52f);
+        static readonly LitterZone ClearingZone = new LitterZone(0.55f, 0.42f, 1.6f);
+        static readonly LitterZone ArenaZone = new LitterZone(0.36f, 0.30f, 2.0f);
+
+        static void BambooLitter(Context c)
+        {
+            var dried = AssetDatabase.LoadAssetAtPath<Material>(Location + "/Materials/M_Autumn_Decal_DriedBamboo.mat");
+            var flowers = AssetDatabase.LoadAssetAtPath<Material>(Location + "/Materials/M_Autumn_Decal_BambooFlowers.mat");
+            if (dried == null || flowers == null) throw new InvalidOperationException("Decal materials are missing.");
+
+            DecalQuality(c);
+            var bases = BambooBases(c, out string sources);
+            var grid = new Dictionary<Vector2Int, List<Vector3>>();
+            foreach (Vector3 p in bases)
+            {
+                var cell = new Vector2Int(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.z));
+                if (!grid.TryGetValue(cell, out var list)) grid[cell] = list = new List<Vector3>();
+                list.Add(p);
+            }
+
+            var random = new Random(77213);
+            var quads = new List<LitterQuad>();
+            int anchors = 0, filled = 0;
+
+            // Кромки тропы: шаг вдоль Z, якорь — самый передний стебель в полосе 0,5 м.
+            foreach (int side in new[] { -1, 1 })
+            for (float z = 8.3f; z < 165f; z += Range(random, TrailZone.Step * 0.8f, TrailZone.Step * 1.2f))
+            {
+                Vector3 anchor;
+                if (FrontBase(grid, side, z, out anchor)) anchors++;
+                else
+                {
+                    anchor = new Vector3(CenterX + side * (HalfWidth + Range(random, 0.25f, 0.6f)), 0f, z);
+                    filled++;
+                }
+                Scatter(anchor, new Vector3(-side, 0f, 0f), TrailZone, 0);
+            }
+
+            // Редкие мелкие пятна в центре тропы.
+            for (float z = 10f; z < 163f; z += Range(random, 4.5f, 8f))
+            {
+                var center = new Vector3(CenterX + Range(random, -0.9f, 0.9f), 0f, z);
+                Add(center, Range(random, 1.2f, 1.5f), 0);
+            }
+
+            // Кольца поляны и арены: по углу, якорь — ближайший к центру стебель в секторе.
+            Ring(ClearingCenter, 8f, 26f, -25f, 205f, ClearingZone, Clearing.Radius, 1);
+            float ringRadius = c.Greybox.Find("Walls/BambooRing").Cast<Transform>()
+                .Average(t => Vector2.Distance(new Vector2(t.position.x, t.position.z), new Vector2(ArenaCenter.x, ArenaCenter.z)));
+            Ring(ArenaCenter, 24f, 34f, 0f, 360f, ArenaZone, ringRadius + 0.5f, 2);
+
+            // Батчи по 18 м вдоль Z, по слоту материала на каждый тип.
+            var materials = new[] { dried, flowers };
+            EnsureFolder($"{Folder}/{LitterRoot}");
+            Transform root = Node(c.Polish, LitterRoot, Vector3.zero);
+            var keep = new HashSet<string>(StringComparer.Ordinal);
+            var meshes = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var group in quads.GroupBy(q => Mathf.FloorToInt(q.Center.z / LitterGroup)).OrderBy(g => g.Key))
+            {
+                string name = $"{LitterRoot}_{group.Key:00}";
+                var origin = new Vector3(CenterX, 0f, group.Key * LitterGroup + LitterGroup * 0.5f);
+                int[] slots = group.Select(q => q.Slot).Distinct().OrderBy(s => s).ToArray();
+                var geometry = new Geometry(origin, slots.Length);
+                foreach (var q in group) LitterGeometry(c, geometry, Array.IndexOf(slots, q.Slot), q);
+                var mesh = geometry.MakeMesh();
+                mesh.RecalculateTangents();
+                Transform node = Node(root, name, origin);
+                Render(node, SaveMesh($"{Folder}/{LitterRoot}/{name}.asset", mesh, meshes),
+                    slots.Select(s => materials[s]).ToArray(), ShadowCastingMode.Off);
+                keep.Add(name);
+            }
+            int stale = 0;
+            for (int i = root.childCount - 1; i >= 0; i--)
+                if (!keep.Contains(root.GetChild(i).name)) { Object.DestroyImmediate(root.GetChild(i).gameObject); stale++; }
+            stale += PruneMeshes($"{Folder}/{LitterRoot}", LitterRoot + "_", meshes);
+
+            int driedCount = quads.Count(q => q.Slot == 0), flowerCount = quads.Count(q => q.Slot == 1);
+            c.Report.Add($"Bamboo litter: {bases.Count} stem bases ({sources}); trail anchors {anchors} + {filled} edge fill; " +
+                         $"{driedCount} dried + {flowerCount} flower quads in {keep.Count} batches; stale removed {stale}.");
+
+            void Ring(Vector3 center, float minR, float maxR, float fromDeg, float toDeg, LitterZone zone, float fallbackR, int kind)
+            {
+                var flat = new Vector2(center.x, center.z);
+                int bins = Mathf.CeilToInt((toDeg - fromDeg) / zone.Step * fallbackR * Mathf.Deg2Rad);
+                float binDeg = (toDeg - fromDeg) / bins;
+                var best = new Vector3?[bins];
+                foreach (Vector3 p in bases)
+                {
+                    Vector2 d = new Vector2(p.x, p.z) - flat;
+                    float r = d.magnitude;
+                    if (r < minR || r > maxR) continue;
+                    float a = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
+                    a = Mathf.Repeat(a - fromDeg, 360f);
+                    int bin = Mathf.FloorToInt(a / binDeg);
+                    if (bin < 0 || bin >= bins) continue;
+                    if (best[bin] == null || r < Vector2.Distance(new Vector2(best[bin].Value.x, best[bin].Value.z), flat)) best[bin] = p;
+                }
+                for (int b = 0; b < bins; b++)
+                {
+                    float a = (fromDeg + (b + 0.5f) * binDeg) * Mathf.Deg2Rad;
+                    Vector3 anchor = best[b] ?? center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * fallbackR;
+                    if (best[b] != null) anchors++; else filled++;
+                    // Устье тропы обрабатывают кромки тропы.
+                    if (Mathf.Abs(anchor.x - CenterX) < HalfWidth + 3f && anchor.z > 8f && anchor.z < 170f) continue;
+                    if (!InsideBackdrop(anchor, -2f)) continue;
+                    Vector3 open = center - anchor;
+                    open.y = 0f;
+                    Scatter(anchor, open.normalized, zone, kind);
+                }
+            }
+
+            void Scatter(Vector3 anchor, Vector3 open, LitterZone zone, int kind)
+            {
+                Vector3 along = Vector3.Cross(Vector3.up, open);
+                for (int slot = 0; slot < 2; slot++)
+                {
+                    if (random.NextDouble() >= (slot == 0 ? zone.Dried : zone.Flowers)) continue;
+                    float size = Mathf.Lerp(1.2f, 4.5f, Mathf.Pow((float)random.NextDouble(), 1.3f));
+                    Vector3 center = anchor + open * Range(random, -0.8f, 2.5f) + along * Range(random, -0.6f, 0.6f);
+                    if (kind == 0)
+                    {
+                        // Квад не заходит в чистую полосу: мягкий край декали ≈ 0,4 размера от центра.
+                        float dx = Mathf.Abs(center.x - CenterX);
+                        float allowed = (dx - TrailClear) / 0.4f;
+                        if (allowed < 1.2f)
+                        {
+                            center.x = CenterX + Mathf.Sign(center.x - CenterX) * (TrailClear + 0.48f);
+                            allowed = 1.2f;
+                        }
+                        size = Mathf.Min(size, allowed);
+                    }
+                    else if (kind == 2)
+                    {
+                        // Внутри арены только песок: подстилка под травой, к песку — лишь краем.
+                        Vector3 d = center - ArenaCenter;
+                        d.y = 0f;
+                        float min = SandEdge + 0.35f * size;
+                        if (d.magnitude < min) center = ArenaCenter + d.normalized * min;
+                    }
+                    Add(center, size, slot);
+                }
+            }
+
+            void Add(Vector3 center, float size, int slot)
+            {
+                var q = new LitterQuad
+                {
+                    Center = center, Size = size, Aspect = Range(random, 0.8f, 1.25f), Yaw = Range(random, 0f, 360f),
+                    Lift = Range(random, 0.012f, 0.02f), Slot = slot
+                };
+                // Склон насыпи — не земля террейна: туда подстилку не кладём.
+                foreach (Vector3 corner in Corners(q))
+                    if (MoundY(corner.x, corner.z) > 0.005f) return;
+                quads.Add(q);
+            }
+        }
+
+        static IEnumerable<Vector3> Corners(LitterQuad q)
+        {
+            Quaternion yaw = Quaternion.Euler(0f, q.Yaw, 0f);
+            float hx = q.Size * q.Aspect * 0.5f, hz = q.Size * 0.5f;
+            yield return q.Center + yaw * new Vector3(-hx, 0f, -hz);
+            yield return q.Center + yaw * new Vector3(hx, 0f, -hz);
+            yield return q.Center + yaw * new Vector3(hx, 0f, hz);
+            yield return q.Center + yaw * new Vector3(-hx, 0f, hz);
+        }
+
+        // Квад 2×2 ячейки: каждая вершина на своей высоте террейна + подъём квада (без висения на перепадах).
+        static void LitterGeometry(Context c, Geometry geometry, int slot, LitterQuad q)
+        {
+            Vector3[] k = Corners(q).ToArray();
+            var index = new int[9];
+            for (int iz = 0; iz < 3; iz++)
+            for (int ix = 0; ix < 3; ix++)
+            {
+                float u = ix * 0.5f, v = iz * 0.5f;
+                Vector3 p = Vector3.Lerp(Vector3.Lerp(k[0], k[1], u), Vector3.Lerp(k[3], k[2], u), v);
+                p.y = Ground(c.Terrain, p) + q.Lift + TrailLift(p);
+                index[iz * 3 + ix] = geometry.Vertex(p, Vector3.up, new Vector2(u, v));
+            }
+            for (int iz = 0; iz < 2; iz++)
+            for (int ix = 0; ix < 2; ix++)
+            {
+                int a = index[iz * 3 + ix], b = index[iz * 3 + ix + 1], d = index[(iz + 1) * 3 + ix], e = index[(iz + 1) * 3 + ix + 1];
+                geometry.Triangle(slot, a, d, e);
+                geometry.Triangle(slot, a, e, b);
+            }
+        }
+
+        // Самый передний (ближний к тропе) стебель стороны side в полосе z ± 0,5 м, не глубже 2,6 м за кромкой.
+        static bool FrontBase(Dictionary<Vector2Int, List<Vector3>> grid, int side, float z, out Vector3 best)
+        {
+            best = default;
+            float bestDepth = float.MaxValue;
+            int x0 = Mathf.FloorToInt(CenterX + side * HalfWidth - 1f), x1 = Mathf.FloorToInt(CenterX + side * (HalfWidth + 2.6f));
+            for (int x = Mathf.Min(x0, x1); x <= Mathf.Max(x0, x1); x++)
+            for (int iz = Mathf.FloorToInt(z - 0.5f); iz <= Mathf.FloorToInt(z + 0.5f); iz++)
+            {
+                if (!grid.TryGetValue(new Vector2Int(x, iz), out var list)) continue;
+                foreach (Vector3 p in list)
+                {
+                    if (Mathf.Abs(p.z - z) > 0.5f) continue;
+                    float depth = side * (p.x - CenterX) - HalfWidth;
+                    if (depth < -0.3f || depth > 2.6f || depth >= bestDepth) continue;
+                    bestDepth = depth;
+                    best = p;
+                }
+            }
+            return bestDepth < float.MaxValue;
+        }
+
+        // Основания стеблей из запечённой геометрии (подсетка стеблей): вершины ниже 1,2 м над террейном,
+        // прорежены до 0,4 м. Выключенные объекты не учитываются.
+        static List<Vector3> BambooBases(Context c, out string summary)
+        {
+            var points = new List<Vector3>();
+            var cells = new Dictionary<Vector2Int, List<Vector3>>();
+            var counts = new List<string>();
+
+            void Add(MeshFilter filter, string label)
+            {
+                if (filter == null || !filter.gameObject.activeInHierarchy || filter.sharedMesh == null) return;
+                Mesh mesh = filter.sharedMesh;
+                Vector3[] vertices = mesh.vertices;
+                Matrix4x4 matrix = filter.transform.localToWorldMatrix;
+                var seen = new bool[vertices.Length];
+                int before = points.Count;
+                foreach (int i in mesh.GetTriangles(0))
+                {
+                    if (seen[i]) continue;
+                    seen[i] = true;
+                    Vector3 p = matrix.MultiplyPoint3x4(vertices[i]);
+                    float h = p.y - Ground(c.Terrain, p);
+                    if (h > BaseHeight || h < -0.6f) continue;
+                    p.y = 0f;
+                    var cell = new Vector2Int(Mathf.FloorToInt(p.x / BaseSpacing), Mathf.FloorToInt(p.z / BaseSpacing));
+                    bool near = false;
+                    for (int dx = -1; dx <= 1 && !near; dx++)
+                    for (int dz = -1; dz <= 1 && !near; dz++)
+                        if (cells.TryGetValue(cell + new Vector2Int(dx, dz), out var list))
+                            near = list.Any(q => (q - p).sqrMagnitude < BaseSpacing * BaseSpacing);
+                    if (near) continue;
+                    if (!cells.TryGetValue(cell, out var own)) cells[cell] = own = new List<Vector3>();
+                    own.Add(p);
+                    points.Add(p);
+                }
+                if (points.Count > before) counts.Add($"{label} {points.Count - before}");
+            }
+
+            int chunks = 0;
+            foreach (Transform chunk in c.Forest)
+            {
+                if (!chunk.name.StartsWith("ForestBake_Chunk_", StringComparison.Ordinal) || !chunk.gameObject.activeInHierarchy) continue;
+                Transform lod = chunk.Find(chunk.name + "_LOD0");
+                int before = points.Count;
+                Add(lod != null ? lod.GetComponent<MeshFilter>() : null, chunk.name);
+                if (points.Count > before) chunks++;
+            }
+            counts.RemoveAll(s => s.StartsWith("ForestBake_Chunk_", StringComparison.Ordinal));
+            counts.Insert(0, $"{chunks} chunks {points.Count}");
+            foreach (var name in new[] { "ForestBake_Grove_Left", "ForestBake_Grove_Right" })
+                Add(c.Forest.Find(name)?.GetComponent<MeshFilter>(), name);
+            Add(c.Clearing.Find("Entrance_ClearingCulm")?.GetComponent<MeshFilter>(), "Entrance_ClearingCulm");
+            Add(c.Polish.Find("EntranceUnderstory")?.GetComponent<MeshFilter>(), "EntranceUnderstory");
+            for (int i = 0; i < 3; i++) Add(c.Polish.Find($"Canopy_{i}")?.GetComponent<MeshFilter>(), $"Canopy_{i}");
+            summary = string.Join(", ", counts);
+            return points;
+        }
+
+        // ------------------------------------------------------------------ 10. tall grass
+
+        const float GrassHeight = 2f;
+
+        // Каждая карточка растёт от своего корня: высота ×2, ширина ×√2, наклон прежний — та же трава, только выше.
+        // Источник — меш до этого шага (тропа — результат ShiftTrailGrass, остальное — исходный DenseGrass),
+        // поэтому повторный запуск ничего не накапливает.
+        static void TallGrass(Context c)
+        {
+            float widen = Mathf.Sqrt(GrassHeight);
+            int chunks = 0, cards = 0;
+            foreach (Transform chunk in c.Grass)
+            {
+                if (!chunk.name.StartsWith("DenseGrass_Chunk_", StringComparison.Ordinal)) continue;
+                bool left = chunk.name.StartsWith("DenseGrass_Chunk_Left_", StringComparison.Ordinal);
+                bool right = chunk.name.StartsWith("DenseGrass_Chunk_Right_", StringComparison.Ordinal);
+                foreach (var filter in chunk.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    string sourcePath = left || right
+                        ? $"{Folder}/DenseGrass/{filter.name}.asset"
+                        : $"{Generated}/DenseGrass/{filter.name}.asset";
+                    Mesh source = AssetDatabase.LoadAssetAtPath<Mesh>(sourcePath)
+                                  ?? throw new InvalidOperationException($"Source grass mesh {sourcePath} is missing.");
+                    Vector3[] vertices = source.vertices;
+                    if (vertices.Length % 4 != 0) throw new InvalidOperationException($"{sourcePath} is not made of grass cards.");
+
+                    Transform t = filter.transform;
+                    for (int q = 0; q < vertices.Length; q += 4)
+                    {
+                        // Порядок вершин карточки из Geometry.Quad: низ-лево, низ-право, верх-право, верх-лево.
+                        Vector3 bottomLeft = t.TransformPoint(vertices[q]), bottomRight = t.TransformPoint(vertices[q + 1]);
+                        Vector3 topRight = t.TransformPoint(vertices[q + 2]), topLeft = t.TransformPoint(vertices[q + 3]);
+                        Vector3 root = (bottomLeft + bottomRight) * 0.5f;
+                        Vector3 tip = root + ((topLeft + topRight) * 0.5f - root) * GrassHeight;
+                        Vector3 bottomHalf = (bottomRight - bottomLeft) * 0.5f * widen;
+                        Vector3 topHalf = (topRight - topLeft) * 0.5f * widen;
+                        Vector3[] card = { root - bottomHalf, root + bottomHalf, tip + topHalf, tip - topHalf };
+                        for (int i = 0; i < 4; i++)
+                        {
+                            Vector3 world = card[i];
+                            if (left) world.x = Mathf.Min(world.x, CenterX - HalfWidth);
+                            if (right) world.x = Mathf.Max(world.x, CenterX + HalfWidth);
+                            vertices[q + i] = t.InverseTransformPoint(world);
+                        }
+                        cards++;
+                    }
+
+                    var mesh = Object.Instantiate(source);
+                    mesh.vertices = vertices;
+                    mesh.RecalculateBounds();
+                    filter.sharedMesh = SaveOwnMesh($"{Folder}/TallGrass/{filter.name}.asset", mesh);
+                }
+                chunks++;
+            }
+            c.Report.Add($"Tall grass: {chunks} chunks, {cards} cards ×{GrassHeight:0.#} height / ×{widen:0.##} width around their roots (lean kept).");
+        }
+
+        // ------------------------------------------------------------------ 11. forest shadows + decal quality
+
+        // Что было. Тень рощи отбрасывал только прокси `_Shadow`, и только в LOD0 (≈24 м от камеры): в LOD1/LOD2 тени нет совсем,
+        // а тени более далёких чанков в зону у камеры не попадали (при солнце под 32° они ложатся на 20-25 м) — полосы обрывались.
+        // Дальность задавал локальный volume тропы: 35 м, один каскад, границы 0 (резкий обрыв), при входе на тропу число
+        // каскадов менялось скачком. Разрешение Sun — 512, потолок качества Performant — 1024.
+        // Что стало. У каждого чанка один прокси (стебли без листьев из LOD1, 6 граней) и он стоит во всех трёх LOD: до отсечения
+        // чанка (LOD2 — сотни метров) тень не пропадает и не меняет форму. Отдельный дальний прокси из 4 граней и 2 колец
+        // ломал изгиб стебля на ≈7 см, и тонкие полосы тени смещались при смене LOD. Все прокси вместе — ≈120 тыс. треугольников.
+        // Настройки теней — в глобальном PP_Autumn_Gameplay_Warm: 120 м, 4 каскада, мягкие границы, затухание у дальнего края.
+        const float ShadowDistance = 120f;
+        const int SunShadowResolution = 2048;
+        const string PostPath = Generated + "/Post/PP_Autumn_Gameplay_Warm.asset";
+        const string TrailAtmospherePath = ForestFolder + "/ForestBake_TrailAtmosphere.asset";
+
+        // Густота и толщина теневых стеблей. Все стебли — почти сплошная тень (при солнце под 32° плотная стена даёт полную
+        // тень и тонкие щели света; доля 67 % тропу почти не освещала), поэтому берётся пятая часть стеблей, утолщённых в 1,5
+        // раза: полосы света остаются широкими, как раньше у камеры, но теперь идут по всей тропе. Подбор по доле света на
+        // полу тропы в ближней/средней/дальней полосе кадра с камеры на z=10: было 34/56/81 % (дальше тени нет), стало ≈39/34/40 %.
+        // Поля internal static (не const), чтобы подбирать значения в редакторе без перекомпиляции.
+        internal static float ShadowStemKeep = 0.2f;
+        internal static float ShadowStemWidth = 1.5f;
+
+        static void ForestShadows(Context c)
+        {
+            int chunks = ShadowProxies(c, out long tris, out int kept, out int total);
+            ShadowSettings(c);
+            PropLods(c);
+            c.Report.Add($"Forest shadows: one proxy per chunk in all 3 LODs for {chunks} chunks; {kept}/{total} stems ({ShadowStemKeep:P0}) ×{ShadowStemWidth:0.#} wide, {tris:N0} tris.");
+        }
+
+        // Пропсы Tripo (брёвна, камни, обломки, пучки соломы): LOD0 держался всего 7-14 м, а отсечение шло на 35-70 м
+        // (пучки соломы на кромке арены — на 20 м), при этом контактные пятна под ними (`TripoProp_ContactPatches`, один
+        // меш без LOD) оставались висеть сами по себе. Пороги подняты: детальность дольше, отсечение — за пределами тропы.
+        // Пороги абсолютные, повторный запуск ничего не накапливает.
+        static readonly float[] SolidPropLods = { 0.40f, 0.16f, 0.04f };
+        static readonly float[] StrawPropLods = { 0.22f, 0.12f, 0.03f };
+
+        static void PropLods(Context c)
+        {
+            Transform root = c.Find(c.Props, "TripoProp_Root");
+            int groups = 0;
+            foreach (Transform batch in root)
+            {
+                if (!batch.name.StartsWith("TripoProp_Batch_", StringComparison.Ordinal)) continue;
+                var group = batch.GetComponent<LODGroup>();
+                if (group == null) continue;
+                float[] heights = batch.name.Contains("_Straw_") ? StrawPropLods : SolidPropLods;
+                var lods = group.GetLODs();
+                if (lods.Length != heights.Length) continue;
+                for (int i = 0; i < lods.Length; i++) lods[i].screenRelativeTransitionHeight = heights[i];
+                group.SetLODs(lods);
+                groups++;
+            }
+            c.Report.Add($"Tripo prop LODs: {groups} batches, solid {string.Join("/", SolidPropLods)}, straw {string.Join("/", StrawPropLods)} " +
+                         "(was 0.71/0.28/0.135 and 0.35/0.22/0.09).");
+        }
+
+        // Сетка стебля в мешах чанка: подряд идущие вершины, кольцо за кольцом (sides + 1 вершин в кольце, последняя — шов).
+        readonly struct StemGrid
+        {
+            internal readonly int Vertices, Indices, Ring;
+            internal StemGrid(int vertices, int indices, int ring) { Vertices = vertices; Indices = indices; Ring = ring; }
+        }
+
+        static readonly StemGrid NearGrid = new StemGrid(42, 180, 7); // LOD1: 6 граней × 5 колец
+
+        const string ShadowCasterSuffix = "_ShadowCaster";
+
+        static int ShadowProxies(Context c, out long tris, out int keptStems, out int allStems)
+        {
+            EnsureFolder($"{Folder}/Shadow");
+            tris = 0;
+            keptStems = allStems = 0;
+            int chunks = 0;
+            var keep = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Transform chunk in c.Forest)
+            {
+                if (!chunk.name.StartsWith("ForestBake_Chunk_", StringComparison.Ordinal)) continue;
+                var group = chunk.GetComponent<LODGroup>();
+                Transform[] lod = { chunk.Find(chunk.name + "_LOD0"), chunk.Find(chunk.name + "_LOD1"), chunk.Find(chunk.name + "_LOD2") };
+                if (group == null || lod.Any(t => t == null)) continue;
+                var renderers = lod.Select(t => t.GetComponent<MeshRenderer>()).ToArray();
+
+                // Прежние прокси (LOD0-прокси сборщика, ближний/дальний первой версии шага) заменяются одним общим.
+                foreach (string stale in new[] { "_Shadow", "_ShadowNear", "_ShadowFar" })
+                {
+                    Transform old = chunk.Find(chunk.name + stale);
+                    if (old != null) Object.DestroyImmediate(old.gameObject);
+                }
+
+                string name = chunk.name + ShadowCasterSuffix;
+                string path = $"{Folder}/Shadow/{name}.asset";
+                keep.Add(path);
+                Mesh mesh = SaveOwnMesh(path, StemProxy(lod[1].GetComponent<MeshFilter>().sharedMesh, NearGrid, ShadowStemWidth, out int kept, out int total));
+                var proxy = Render(Node(chunk, name, lod[1].position), mesh, new[] { renderers[1].sharedMaterials[0] }, ShadowCastingMode.ShadowsOnly);
+                proxy.receiveShadows = false;
+                tris += mesh.triangles.Length / 3;
+                keptStems += kept;
+                allStems += total;
+
+                var lods = group.GetLODs();
+                for (int i = 0; i < lods.Length && i < renderers.Length; i++)
+                    lods[i].renderers = new Renderer[] { renderers[i], proxy };
+                group.SetLODs(lods);
+                group.RecalculateBounds();
+                chunks++;
+            }
+
+            foreach (string guid in AssetDatabase.FindAssets("t:Mesh", new[] { $"{Folder}/Shadow" }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!keep.Contains(path)) AssetDatabase.DeleteAsset(path);
+            }
+            return chunks;
+        }
+
+        // Стебли LOD-меша без листьев (подсетка 0; подсетка 1 — карточки листьев): отбор доли ShadowStemKeep по положению
+        // основания и расширение стебля вокруг его оси.
+        // Меш нестандартной формы берётся как есть.
+        static Mesh StemProxy(Mesh source, StemGrid grid, float width, out int kept, out int total)
+        {
+            int[] triangles = source.GetTriangles(0);
+            Vector3[] vertices = source.vertices, normals = source.normals;
+            Vector2[] uv = source.uv;
+            var used = new bool[vertices.Length];
+            foreach (int v in triangles) used[v] = true;
+            var ascending = new List<int>();
+            for (int i = 0; i < used.Length; i++)
+                if (used[i]) ascending.Add(i);
+
+            total = ascending.Count / grid.Vertices;
+            bool regular = ascending.Count == total * grid.Vertices && triangles.Length == total * grid.Indices;
+            var map = new int[vertices.Length];
+            var positions = new List<Vector3>();
+            var outNormals = new List<Vector3>();
+            var outUv = new List<Vector2>();
+            var indices = new List<int>();
+            kept = 0;
+
+            if (!regular)
+            {
+                for (int i = 0; i < ascending.Count; i++)
+                {
+                    int v = ascending[i];
+                    map[v] = i;
+                    positions.Add(vertices[v]);
+                    outNormals.Add(normals[v]);
+                    outUv.Add(uv[v]);
+                }
+                foreach (int v in triangles) indices.Add(map[v]);
+                kept = total;
+            }
+            else
+            {
+                int rings = grid.Vertices / grid.Ring;
+                for (int s = 0; s < total; s++)
+                {
+                    int first = s * grid.Vertices;
+                    Vector2 root = RingCenter(vertices, ascending, first, grid.Ring);
+                    if (StemHash(root) >= ShadowStemKeep) continue;
+                    kept++;
+                    for (int r = 0; r < rings; r++)
+                    {
+                        int ring = first + r * grid.Ring;
+                        Vector3 center = Vector3.zero;
+                        for (int k = 0; k < grid.Ring - 1; k++) center += vertices[ascending[ring + k]];
+                        center /= grid.Ring - 1;
+                        for (int k = 0; k < grid.Ring; k++)
+                        {
+                            int v = ascending[ring + k];
+                            map[v] = positions.Count;
+                            positions.Add(center + (vertices[v] - center) * width);
+                            outNormals.Add(normals[v]);
+                            outUv.Add(uv[v]);
+                        }
+                    }
+                    for (int j = 0; j < grid.Indices; j++) indices.Add(map[triangles[s * grid.Indices + j]]);
+                }
+            }
+
+            var mesh = new Mesh { indexFormat = positions.Count > ushort.MaxValue ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+            mesh.SetVertices(positions);
+            mesh.SetNormals(outNormals);
+            mesh.SetUVs(0, outUv);
+            mesh.SetTriangles(indices, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        // Центр нижнего кольца стебля (без вершины шва) — точка растения, одна и та же в LOD1 и LOD2.
+        static Vector2 RingCenter(Vector3[] vertices, List<int> remap, int start, int ring)
+        {
+            Vector2 sum = Vector2.zero;
+            for (int k = 0; k < ring - 1; k++)
+            {
+                Vector3 v = vertices[remap[start + k]];
+                sum += new Vector2(v.x, v.z);
+            }
+            return sum / (ring - 1);
+        }
+
+        // Число 0..1 по положению основания, округлённому до сантиметра: одинаково для одного стебля в разных LOD.
+        static float StemHash(Vector2 p)
+        {
+            uint h = (uint)(Mathf.RoundToInt(p.x * 100f) * 73856093) ^ (uint)(Mathf.RoundToInt(p.y * 100f) * 19349663);
+            h *= 2654435761u;
+            h ^= h >> 15;
+            h *= 2246822519u;
+            return (h >> 8) / 16777216f;
+        }
+
+        static void ShadowSettings(Context c)
+        {
+            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(PostPath) ?? throw new InvalidOperationException($"Missing {PostPath}.");
+            if (!profile.TryGet(out HDShadowSettings shadows))
+            {
+                shadows = profile.Add<HDShadowSettings>(false);
+                AssetDatabase.AddObjectToAsset(shadows, profile);
+            }
+            shadows.maxShadowDistance.Override(ShadowDistance);
+            shadows.cascadeShadowSplitCount.Override(4);
+            shadows.cascadeShadowSplit0.Override(0.04f);
+            shadows.cascadeShadowSplit1.Override(0.12f);
+            shadows.cascadeShadowSplit2.Override(0.30f);
+            // Граница — доля каскада: у первых трёх мягкий переход между каскадами, у последнего — затухание у 120 м.
+            shadows.cascadeShadowBorder0.Override(0.2f);
+            shadows.cascadeShadowBorder1.Override(0.2f);
+            shadows.cascadeShadowBorder2.Override(0.2f);
+            shadows.cascadeShadowBorder3.Override(0.5f);
+            EditorUtility.SetDirty(shadows);
+            EditorUtility.SetDirty(profile);
+
+            // Локальный volume тропы больше не переопределяет тени: граница volume меняла число каскадов скачком.
+            string local = "none";
+            var trail = AssetDatabase.LoadAssetAtPath<VolumeProfile>(TrailAtmospherePath);
+            if (trail != null && trail.TryGet(out HDShadowSettings stale))
+            {
+                trail.components.Remove(stale);
+                Object.DestroyImmediate(stale, true);
+                EditorUtility.SetDirty(trail);
+                local = "removed 35 m / 1 cascade override";
+            }
+
+            foreach (var light in Object.FindObjectsByType<Light>(FindObjectsInactive.Include))
+            {
+                if (light.name != "Sun" || !light.TryGetComponent(out HDAdditionalLightData data)) continue;
+                data.SetShadowResolutionOverride(true);
+                data.SetShadowResolution(SunShadowResolution);
+                EditorUtility.SetDirty(data);
+            }
+
+            // Потолок разрешения теней у уровней качества: Performant ограничивал Sun 1024, High Fidelity и Balanced — нет.
+            var raised = new List<string>();
+            foreach (string guid in AssetDatabase.FindAssets("t:HDRenderPipelineAsset"))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var asset = AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>(path);
+                var so = new SerializedObject(asset);
+                var cap = so.FindProperty("m_RenderPipelineSettings.hdShadowInitParams.maxDirectionalShadowMapResolution");
+                if (cap == null || cap.intValue >= SunShadowResolution) continue;
+                raised.Add($"{Path.GetFileNameWithoutExtension(path)} {cap.intValue}→{SunShadowResolution}");
+                cap.intValue = SunShadowResolution;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(asset);
+            }
+
+            c.Report.Add($"Shadow settings (PP_Autumn_Gameplay_Warm): {ShadowDistance} m, 4 cascades 4/12/30 %, borders .2/.2/.2/.5; " +
+                         $"trail volume override {local}; Sun {SunShadowResolution} px; HDRP shadow cap raised: " +
+                         (raised.Count > 0 ? string.Join(", ", raised) : "none needed") + ".");
+        }
+
+        // Текстуры декалей: материал отсекает по альфе (≈0,27), а мипы без сохранения покрытия «худеют» с расстоянием —
+        // декали редеют и пропадают; анизотропия 1 и билинейная фильтрация смазывают их под скользящим углом и дают
+        // видимые границы мипов на земле. Покрытие альфы сохраняется под порог материала, фильтр трилинейный, анизотропия 16.
+        static void DecalQuality(Context c)
+        {
+            string[][] sets =
+            {
+                new[] { "M_Autumn_Decal_DriedBamboo", "T_DriedBamboo_Decals_Soft", "T_DriedBamboo_Decals_Soft2" },
+                new[] { "M_Autumn_Decal_BambooFlowers", "T_BambooFlowers_Decals_Soft", "T_BambooFlowers_Decals_Soft2" }
+            };
+            int changed = 0;
+            foreach (var set in sets)
+            {
+                var material = AssetDatabase.LoadAssetAtPath<Material>($"{Location}/Materials/{set[0]}.mat");
+                if (material == null) continue;
+                float cutoff = material.GetFloat("_AlphaCutoff");
+                foreach (string name in set.Skip(1))
+                {
+                    var importer = AssetImporter.GetAtPath($"{Location}/Textures/{name}.png") as TextureImporter;
+                    if (importer == null) continue;
+                    if (importer.mipmapEnabled && importer.mipMapsPreserveCoverage && Mathf.Approximately(importer.alphaTestReferenceValue, cutoff) &&
+                        importer.anisoLevel == 16 && importer.filterMode == FilterMode.Trilinear) continue;
+                    importer.mipmapEnabled = true;
+                    importer.mipMapsPreserveCoverage = true;
+                    importer.alphaTestReferenceValue = cutoff;
+                    importer.anisoLevel = 16;
+                    importer.filterMode = FilterMode.Trilinear;
+                    importer.SaveAndReimport();
+                    changed++;
+                }
+            }
+            c.Report.Add($"Decal textures: alpha coverage preserved at the material cutoff, trilinear, aniso 16 ({changed} reimported).");
+        }
+
+        // Поверхность тропы (ForestBake_TrailSurface) — рельеф до 1,7 см в полосе ±1,4 м от оси; декали ниже неё
+        // оказывались под землёй. В полосе тропы декали приподнимаются плавно.
+        const float TrailSurfaceLift = 0.018f;
+
+        static float TrailLift(Vector3 p) =>
+            p.z > 8f && p.z < 165f ? TrailSurfaceLift * (1f - Fade(1.15f, 1.55f, Mathf.Abs(p.x - CenterX))) : 0f;
 
         // ------------------------------------------------------------------ 7. arena grass streaming
 

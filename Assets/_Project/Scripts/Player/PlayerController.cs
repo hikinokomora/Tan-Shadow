@@ -117,6 +117,8 @@ namespace ShadowTan.Player
             motor.Configure(config);
             input.BufferWindow = config.inputBufferTime;
             grab.Configure(config.grabSearchRadius, config.grabSnapTime);
+            var hang = GetComponent<HangPhysics>();
+            if (hang != null) hang.Configure(config);
 
             graph = new PlayerStateGraph(this);
 

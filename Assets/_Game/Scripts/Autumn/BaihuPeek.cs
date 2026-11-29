@@ -1,14 +1,38 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace TanShadow.Autumn
 {
     // Часть морды тигра, выглядывающая из сухой травы: фарфоровая голова с тёмными полосами,
     // светящиеся красные глаза, нижняя часть морды скрыта стеблями, позади — тёмная масса зарослей.
-    // Грейбокс из примитивов; финальную модель головы можно подставить в поле headOverride.
+    // С tigerModel из бамбука выглядывает голова и плечи скелетного Байху (тело уходит в плотную стену),
+    // иначе — грейбокс из примитивов или headOverride.
     // Голова сама «выплывает» из травы, а с ростом агрессии пригибается и подаётся вперёд (телеграф прыжка).
     public sealed class BaihuPeek : MonoBehaviour
     {
+        [Header("Скелетная модель")]
+        [Tooltip("Префаб Байху (Prefabs/Colossi/Baihu). Стоит лапами на земле, морда — у точки глаз; " +
+                 "с агрессией приседает по клипу AttackJump до кадра толчка")]
+        public BaihuBody tigerModel;
+        [Tooltip("[Tbd] Голова модели — на столько позади точки глаз, м (глаза чуть впереди кости Head)")]
+        public float modelHeadBack = 0.5f;
+        [Tooltip("[Tbd] Насколько морда модели выдвинута из точки засады к открытому месту, м: " +
+                 "глаза перед первым рядом стеблей, над травой кромки, а не за ними")]
+        public float modelForward = 1.1f;
+        [Tooltip("[Tbd] Модель поворачивается к героине не больше чем на столько от направления «из леса к тропе/центру арены», °: " +
+                 "морда смотрит на тропу, тело уходит назад в плотную стену")]
+        [Range(0, 180)] public float modelYawLimit = 40f;
+        [Tooltip("[Tbd] Множитель выдвижения из травы и подачи вперёд для модели (колосс крупнее грейбокса)")]
+        [Min(0.1f)] public float modelMotionScale = 3f;
+        [Tooltip("[Tbd] Свечение глаз модели: множитель к самосвечению M_Baihu_Fur — спокойно и при полной агрессии")]
+        public Vector2 modelEyeGlow = new Vector2(1.2f, 3f);
+        [Tooltip("[Tbd] Красный подсвет у глаз при полной агрессии, лм (0 — без света)")]
+        [Min(0)] public float eyeLightLumen = 300f;
+        [Tooltip("[Tbd] Радиус красного подсвета, м")]
+        [Min(0.1f)] public float eyeLightRange = 7f;
+
         [Header("Материалы")]
         public Material peltMaterial;    // фарфоровая шерсть
         public Material stripeMaterial;  // тёмные полосы, нос
@@ -41,6 +65,9 @@ namespace TanShadow.Autumn
         public bool IsVisible => gameObject.activeSelf && !hiding;
 
         Transform head, grass;
+        BaihuBody model;
+        Light eyeLight;
+        Vector3 inward;
         readonly List<Renderer> eyeRenderers = new List<Renderer>();
         Renderer[] visualParts;
         bool[] visualDefaults;
@@ -65,10 +92,13 @@ namespace TanShadow.Autumn
             gameObject.SetActive(false);
         }
 
-        public void Show(Vector3 eyesPosition, Vector3 lookAt)
+        // inward — куда открытое место (к оси тропы, к центру арены); нужно скелетной модели, чтобы тело уходило в лес.
+        public void Show(Vector3 eyesPosition, Vector3 lookAt, Vector3 inward = default)
         {
             SetPinned(false);
             transform.position = eyesPosition;
+            inward.y = 0f;
+            this.inward = inward.sqrMagnitude > 0.0001f ? inward.normalized : Vector3.zero;
             Face(lookAt);
             hiding = false;
             withdrawBack = withdrawSink = 0f;
@@ -128,7 +158,10 @@ namespace TanShadow.Autumn
         {
             Vector3 d = lookAt - transform.position;
             d.y = 0f;
-            if (d.sqrMagnitude > 0.0001f) transform.rotation = Quaternion.LookRotation(d);
+            if (d.sqrMagnitude < 0.0001f) return;
+            if (model != null && inward != Vector3.zero)
+                d = Vector3.RotateTowards(inward, d.normalized, modelYawLimit * Mathf.Deg2Rad, 0f);
+            transform.rotation = Quaternion.LookRotation(d);
         }
 
         public void SetAggro(float value) => aggro = Mathf.Clamp01(value);
@@ -154,6 +187,27 @@ namespace TanShadow.Autumn
             float breathe = Mathf.Sin(phase * 1.9f) * 0.012f;
             float tilt = Mathf.Sin(phase * 0.7f) * 4f * (1f - aggro);
             float gone = 1f - e;
+            float eyeOpacity = hiding && withdrawBack > 0f
+                ? Mathf.Clamp01((scareFadeUntil - Time.time) / 0.24f)
+                : e;
+
+            if (model != null)
+            {
+                // Присед — из клипа; код только выдвигает модель из зарослей и подаёт вперёд.
+                float s = modelMotionScale;
+                head.localPosition = new Vector3(0f, breathe - withdrawSink * gone,
+                    modelForward - emergeDistance * s * gone + pushAtFullAggro * s * aggro - withdrawBack * gone);
+                head.localRotation = Quaternion.Euler(0f, 0f, tilt * 0.3f);
+                model.Crouch(aggro);
+                model.Glow(Mathf.Lerp(modelEyeGlow.x, modelEyeGlow.y, aggro) * eyeOpacity);
+                if (eyeLight != null)
+                {
+                    eyeLight.intensity = eyeLightLumen * Mathf.Lerp(0.35f, 1f, aggro) * eyeOpacity;
+                    eyeLight.enabled = eyeLight.intensity > 1f;
+                }
+                return;
+            }
+
             head.localPosition = new Vector3(0f,
                 breathe - crouchAtFullAggro * aggro - withdrawSink * gone,
                 -emergeDistance * gone + pushAtFullAggro * aggro - withdrawBack * gone);
@@ -166,9 +220,6 @@ namespace TanShadow.Autumn
                 grass.localRotation = Quaternion.Euler(Mathf.Sin(phase * 2.3f * stir) * 2f * stir, 0f, Mathf.Sin(phase * 1.7f * stir) * 3f * stir);
             }
 
-            float eyeOpacity = hiding && withdrawBack > 0f
-                ? Mathf.Clamp01((scareFadeUntil - Time.time) / 0.24f)
-                : e;
             float emission = Mathf.Lerp(eyeGlow.x, eyeGlow.y, aggro) * .32f * eyeOpacity;
             Color glow = new Color(1f, 0.035f, 0.018f) * emission;
             foreach (var r in eyeRenderers)
@@ -187,6 +238,12 @@ namespace TanShadow.Autumn
         {
             head = new GameObject("Head").transform;
             head.SetParent(transform, false);
+
+            if (tigerModel != null)
+            {
+                BuildModel();
+                return;
+            }
 
             if (headOverride != null)
             {
@@ -246,6 +303,32 @@ namespace TanShadow.Autumn
                                  new Vector3(Mathf.Lerp(0.025f, 0.05f, R()), height, 0.012f), (R() - 0.5f) * 16f);
                 blade.name = "Blade";
             }
+        }
+
+        // Скелетный Байху: лапы на земле, кость Head — чуть позади точки глаз, морда к героине (+Z).
+        // Тело уходит за морду в бамбук; грейбокс-трава и тёмная масса не нужны — их роль играет лес.
+        void BuildModel()
+        {
+            model = Instantiate(tigerModel, head, false);
+            model.name = "Baihu model";
+            Transform bone = null;
+            foreach (var t in model.GetComponentsInChildren<Transform>(true))
+                if (t.name == "Head") { bone = t; break; }
+            Vector3 h = bone != null ? head.InverseTransformPoint(bone.position) : Vector3.zero;
+            model.transform.localPosition = new Vector3(-h.x, -eyesHeightAboveGround, -modelHeadBack - h.z);
+
+            if (bone == null || eyeLightLumen <= 0f) return;
+            var glow = new GameObject("Eye glow");
+            glow.transform.SetParent(bone, false);
+            glow.transform.position = bone.position + head.forward * (modelHeadBack + 0.4f);
+            eyeLight = glow.AddComponent<Light>();
+            glow.AddComponent<HDAdditionalLightData>();
+            eyeLight.type = LightType.Point;
+            eyeLight.lightUnit = LightUnit.Lumen;
+            eyeLight.color = new Color(1f, 0.05f, 0.02f);
+            eyeLight.range = eyeLightRange;
+            eyeLight.shadows = LightShadows.None;
+            eyeLight.intensity = 0f;
         }
 
         static GameObject Part(Transform parent, PrimitiveType type, Material material, Vector3 position, Vector3 size, float roll = 0f)

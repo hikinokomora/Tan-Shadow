@@ -542,15 +542,14 @@ namespace ShadowTan.EditorTools
             fog.enableVolumetricFog.Override(true);
             EditorUtility.SetDirty(fog);
 
-            if (!profile.TryGet(out HDShadowSettings shadows))
+            // Тени задаёт глобальный PP_Autumn_Gameplay_Warm (Fix Pass, шаг 11). Локальное переопределение (35 м, один
+            // каскад) обрывало тени резко, а на границе volume число каскадов менялось скачком — его здесь не держим.
+            if (profile.TryGet(out HDShadowSettings shadows))
             {
-                shadows = profile.Add<HDShadowSettings>(false);
-                AssetDatabase.AddObjectToAsset(shadows, profile);
+                profile.components.Remove(shadows);
+                UnityEngine.Object.DestroyImmediate(shadows, true);
             }
 
-            shadows.maxShadowDistance.Override(35f);
-            shadows.cascadeShadowSplitCount.Override(1);
-            EditorUtility.SetDirty(shadows);
             EditorUtility.SetDirty(profile);
 
             var collider = Component<BoxCollider>(node.gameObject);

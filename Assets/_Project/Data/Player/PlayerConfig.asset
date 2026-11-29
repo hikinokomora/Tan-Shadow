@@ -23,7 +23,7 @@ MonoBehaviour:
   coyoteTime: 0.1
   rollCooldown: 0.6
   rollDistance: 4
-  rollDuration: 0.45
+  rollDuration: 2.3166668
   rollSpeedCurve:
     serializedVersion: 2
     m_Curve:
@@ -50,6 +50,11 @@ MonoBehaviour:
     m_RotationOrder: 4
   rollGrantsIFrames: 0
   rollSteerable: 0
+  diveDodge: 1
+  diveTakeoffTime: 0.32
+  diveSlideEndTime: 1.02
+  diveLiftSpeed: 3.2
+  diveGravity: 14
   attackDuration: 0.5
   attackHitWindowStart: 0.15
   attackHitWindowEnd: 0.3
@@ -62,6 +67,12 @@ MonoBehaviour:
   rollCancelsAttackRecovery: 0
   grabSearchRadius: 1.5
   grabSnapTime: 0.15
+  hangBodyMass: 55
+  hangCenterOfMassHeight: 0.95
+  hangSwingLimit: 60
+  hangSwingDamping: 40
+  hangAirDrag: 0.1
+  hangReleaseVelocityScale: 1
   stabDuration: 0.5
   deflectRecoilTime: 0.4
   fallStateMinHeight: 3

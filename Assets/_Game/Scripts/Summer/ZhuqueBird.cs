@@ -96,8 +96,12 @@ namespace TanShadow.Summer
         Vector3 tipAxisLocal;           // направление последней кости в её осях
         float tailChain = 1f;           // длина цепочки хвоста в координатах птицы, м
         readonly List<Renderer> renderers = new List<Renderer>();
+        readonly List<Material[]> renderMaterials = new List<Material[]>();
+        ZhuqueIgnitionProfile recoveryIgnition, appliedRecoveryIgnition;
+        float appliedGlow;
         MaterialPropertyBlock block;
         static readonly int EmissiveColor = Shader.PropertyToID("_EmissiveColor");
+        static readonly int AlbedoAffectEmissive = Shader.PropertyToID("_AlbedoAffectEmissive");
 
         float tailLength = 1f, tailHang = 1f, hangDown = -1f, hangBack = 1.5f;
         readonly Vector3[] drapeLocal = new Vector3[96];
@@ -120,6 +124,7 @@ namespace TanShadow.Summer
         void Awake()
         {
             block = new MaterialPropertyBlock();
+            if (glowLight != null) glowLight.enabled = false;
             if (animator == null) animator = GetComponentInChildren<Animator>(true);
             foreach (var t in GetComponentsInChildren<Transform>(true))
             {
@@ -160,7 +165,11 @@ namespace TanShadow.Summer
                     if (c.name.Contains(".L")) leftWing.Add(c);
                     else if (c.name.Contains(".R")) rightWing.Add(c);
                 }
-            renderers.AddRange(GetComponentsInChildren<Renderer>(true));
+            foreach (var renderer in GetComponentsInChildren<Renderer>(true))
+            {
+                renderers.Add(renderer);
+                renderMaterials.Add(renderer.sharedMaterials);
+            }
             Play(Perch, 0f);
         }
 
@@ -218,7 +227,26 @@ namespace TanShadow.Summer
             hangBack = Mathf.Max(0.3f, back);
             hangDown = Mathf.Max(0.1f, rootY - groundY - 0.12f);
         }
-        public void SetGlow(float value) { glow = value; }
+        public void SetGlow(float value)
+        {
+            recoveryIgnition = null;
+            glow = value;
+        }
+
+        public void SetRecoveryGlow(ZhuqueIgnitionProfile profile, float secondsFromPeak)
+        {
+            glow = Mathf.Clamp01(profile.intensity.Evaluate(secondsFromPeak));
+            recoveryIgnition = glow > 0f ? profile : null;
+        }
+
+        public Vector3 GetRecoveryWingPoint(bool right)
+        {
+            Transform shoulder = right ? shoulderR : shoulderL;
+            Transform hand = right ? handR : handL;
+            if (shoulder != null && hand != null)
+                return Vector3.Lerp(shoulder.position, hand.position, 0.80f);
+            return BodyCenter + transform.right * (right ? 2f : -2f);
+        }
         // 0 — спокойна, 1 — сейчас сорвётся. На валуне выше alarmPose — поза тревоги.
         public void SetAlarm(float value) { alarm = Mathf.Clamp01(value); }
         // Голова поворачивается к цели, не дальше ±limit градусов от клюва.
@@ -595,22 +623,49 @@ namespace TanShadow.Summer
             SolveTail();
             SimulateTail(Time.deltaTime);
 
-            // Птица светится только вспышкой восстановления и падением в лаву (хвост отдельно не подсвечивается).
-            foreach (var r in renderers)
+            if (glow != appliedGlow || recoveryIgnition != appliedRecoveryIgnition)
+                ApplyGlow();
+        }
+
+        void ApplyGlow()
+        {
+            var profile = recoveryIgnition;
+            for (int i = 0; i < renderers.Count; i++)
             {
-                if (r == null) continue;
-                var mats = r.sharedMaterials;
-                for (int m = 0; m < mats.Length; m++)
+                var renderer = renderers[i];
+                if (renderer == null) continue;
+                var materials = renderMaterials[i];
+                for (int slot = 0; slot < materials.Length; slot++)
                 {
-                    block.SetColor(EmissiveColor, glowColor * (glowIntensity * glow));
-                    r.SetPropertyBlock(block, m);
+                    var material = materials[slot];
+                    if (material == null || !material.HasProperty(EmissiveColor)) continue;
+                    renderer.GetPropertyBlock(block, slot);
+                    if (profile != null)
+                    {
+                        bool tail = material == profile.tailMaterial;
+                        Color tint = tail ? profile.tailTint : profile.bodyTint;
+                        float nits = tail ? profile.tailNits : profile.bodyNits;
+                        block.SetColor(EmissiveColor, tint * (nits * glow));
+                    }
+                    else
+                    {
+                        Color emission = glow > 0f ? glowColor * (glowIntensity * glow) : material.GetColor(EmissiveColor);
+                        block.SetColor(EmissiveColor, emission);
+                    }
+
+                    if (material.HasProperty(AlbedoAffectEmissive))
+                        block.SetFloat(AlbedoAffectEmissive,
+                            profile != null ? profile.albedoInfluence : material.GetFloat(AlbedoAffectEmissive));
+                    renderer.SetPropertyBlock(block, slot);
                 }
             }
             if (glowLight != null)
             {
-                glowLight.enabled = glow > 0.01f;
+                glowLight.enabled = profile == null && glow > 0.01f;
                 glowLight.intensity = glowLightIntensity * glow;
             }
+            appliedGlow = glow;
+            appliedRecoveryIgnition = profile;
         }
     }
 }

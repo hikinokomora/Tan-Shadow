@@ -86,7 +86,8 @@ namespace TanShadow.Summer
         [Min(0)] public float lieTime = 0.6f;
         [Tooltip("TBD Восстановление: встаёт, расправляет крылья, вспыхивает, хвост отрастает, с")]
         [Min(0.1f)] public float regenerateTime = 2.4f;
-        [Tooltip("TBD Пик вспышки птицы при восстановлении (VFX SU-05), доля glowIntensity. Выше ~0.8 Bloom заливает весь кадр")]
+        public ZhuqueIgnitionProfile recoveryIgnition;
+        [Tooltip("Яркость исходного свечения при отсутствии профиля восстановления.")]
         [Min(0)] public float regenerateGlow = 0.6f;
         [Tooltip("TBD Сколько заливаются лавой русла на третьем восстановлении, с")]
         [Min(0.1f)] public float lavaOpenTime = 2.2f;

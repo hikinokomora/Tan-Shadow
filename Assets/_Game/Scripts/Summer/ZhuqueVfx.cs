@@ -45,11 +45,20 @@ namespace TanShadow.Summer
         Vector3 birdVelocity, lastBirdPosition;
         bool haveBird;
         MaterialPropertyBlock block;
+        ZhuqueFireburst recoveryBurst;
+        ParticleSystem fallAshWave;
         static readonly int ColorId = Shader.PropertyToID("_Color");
 
         void Awake()
         {
             block = new MaterialPropertyBlock();
+            if (settings != null)
+            {
+                if (settings.recoveryBurst != null) recoveryBurst = Instantiate(settings.recoveryBurst, transform);
+                if (settings.fallAshWavePrefab != null) fallAshWave = Instantiate(settings.fallAshWavePrefab, transform);
+                if (heroVfx != null) ConfigureAshFlipbook(heroVfx.rollDust, settings.rollAshMaterial, 0.22f, 0.31f);
+                ConfigureAshFlipbook(fallDust, settings.fallAshMaterial, 0.30f, 0.42f);
+            }
             BuildStreaks();
             if (shadowRoot != null) shadowRoot.gameObject.SetActive(false);
         }
@@ -68,6 +77,8 @@ namespace TanShadow.Summer
 
         void OnDisable()
         {
+            if (recoveryBurst != null) recoveryBurst.Clear();
+            if (fallAshWave != null) fallAshWave.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
             if (encounter == null) return;
             encounter.Cut -= OnCut;
             encounter.CutRefused -= OnRefused;
@@ -87,7 +98,9 @@ namespace TanShadow.Summer
             if (shadowRoot != null) shadowRoot.gameObject.SetActive(false);
             if (feathers != null) feathers.Clear();
             if (ignite != null) ignite.Clear();
+            if (recoveryBurst != null) recoveryBurst.Clear();
             if (fallDust != null) fallDust.Clear();
+            if (fallAshWave != null) fallAshWave.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
             if (heroVfx != null) heroVfx.ClearAll();
         }
 
@@ -122,6 +135,11 @@ namespace TanShadow.Summer
 
         void OnIgnited(Vector3 center)
         {
+            if (recoveryBurst != null)
+            {
+                recoveryBurst.Emit(encounter.bird, center);
+                return;
+            }
             if (ignite == null || settings == null) return;
             var bird = encounter.bird.transform;
             int count = Random.Range(settings.igniteCount.x, settings.igniteCount.y + 1);
@@ -142,6 +160,27 @@ namespace TanShadow.Summer
             }
         }
 
+        static void ConfigureAshFlipbook(ParticleSystem particles, Material material, float startAlpha, float lateAlpha)
+        {
+            if (particles == null || material == null) return;
+            particles.GetComponent<ParticleSystemRenderer>().sharedMaterial = material;
+
+            var sheet = particles.textureSheetAnimation;
+            sheet.enabled = true;
+            sheet.numTilesX = 4;
+            sheet.numTilesY = 4;
+            sheet.frameOverTime = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0f, 1f, 0.9999f));
+
+            var gradient = new Gradient();
+            gradient.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(startAlpha, 0f), new GradientAlphaKey(0.86f, 0.18f),
+                    new GradientAlphaKey(lateAlpha, 0.66f), new GradientAlphaKey(0f, 1f) });
+            var color = particles.colorOverLifetime;
+            color.enabled = true;
+            color.color = new ParticleSystem.MinMaxGradient(gradient);
+        }
+
         void OnFell(Vector3 at)
         {
             if (fallDust == null || settings == null) return;
@@ -152,9 +191,16 @@ namespace TanShadow.Summer
                 at = hit.point;
                 normal = hit.normal;
             }
+            if (fallAshWave != null)
+            {
+                fallAshWave.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                fallAshWave.transform.SetPositionAndRotation(at + normal * 0.085f, Quaternion.FromToRotation(Vector3.up, normal));
+                fallAshWave.Play(false);
+            }
             Vector3 a = Vector3.Cross(normal, Vector3.forward).sqrMagnitude > 0.01f ? Vector3.Cross(normal, Vector3.forward).normalized : Vector3.right;
             Vector3 b = Vector3.Cross(normal, a);
             int count = Random.Range(settings.fallDustCount.x, settings.fallDustCount.y + 1);
+            float maxDustTilt = settings.fallAshMaterial != null ? 25f : 180f;
             var p = new ParticleSystem.EmitParams { applyShapeToPosition = false };
             for (int i = 0; i < count; i++)
             {
@@ -164,7 +210,7 @@ namespace TanShadow.Summer
                 p.velocity = radial * Random.Range(settings.fallDustSpeed.x, settings.fallDustSpeed.y) + normal * Random.Range(0.3f, 1.2f);
                 p.startLifetime = Random.Range(settings.fallDustLifetime.x, settings.fallDustLifetime.y);
                 p.startSize = Random.Range(settings.fallDustSize.x, settings.fallDustSize.y);
-                p.rotation = Random.Range(0f, 360f);
+                p.rotation = Random.Range(-maxDustTilt, maxDustTilt);
                 fallDust.Emit(p, 1);
             }
         }

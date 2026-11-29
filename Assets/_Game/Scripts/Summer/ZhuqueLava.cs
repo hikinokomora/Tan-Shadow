@@ -17,6 +17,8 @@ namespace TanShadow.Summer
         public GameObject lavaRoot;
         [Tooltip("Поверхности лавы: по ним считается касание и «тень над лавой»")]
         public MeshCollider[] rivers;
+        [Tooltip("Пузыри с искрами, которые запускаются при открытии лавы")]
+        public ParticleSystem[] surfaceBubbles = Array.Empty<ParticleSystem>();
         [Tooltip("На сколько метров ниже уровня лава начинает подниматься")]
         public float riseDepth = 1.4f;
 
@@ -44,6 +46,9 @@ namespace TanShadow.Summer
             rise = 1f;
             for (int i = 0; i < rivers.Length; i++) rivers[i].transform.position = restPositions[i];
             if (dryBeds != null) dryBeds.SetActive(true);
+            foreach (var bubbles in surfaceBubbles)
+                if (bubbles != null && bubbles.gameObject.activeInHierarchy)
+                    bubbles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             if (lavaRoot != null) lavaRoot.SetActive(false);
         }
 
@@ -57,6 +62,8 @@ namespace TanShadow.Summer
             if (dryBeds != null) dryBeds.SetActive(false);
             if (lavaRoot != null) lavaRoot.SetActive(true);
             PlaceRivers();
+            foreach (var bubbles in surfaceBubbles)
+                if (bubbles != null && bubbles.gameObject.activeInHierarchy) bubbles.Play(false);
         }
 
         // Есть ли под точкой (по вертикали) лава. margin — допуск: лава ближе этого тоже считается.

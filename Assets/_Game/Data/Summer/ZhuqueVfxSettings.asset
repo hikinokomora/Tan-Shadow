@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b80bc57f3d3f23745bc97ed7c41b859e, type: 3}
   m_Name: ZhuqueVfxSettings
   m_EditorClassIdentifier: Assembly-CSharp::TanShadow.Summer.ZhuqueVfxSettings
+  rollAshMaterial: {fileID: 2100000, guid: 9cedc7f18265e6c438498f059c6efc5a, type: 2}
   windFadeIn: 0.2
   windFadeOut: 0.25
   windAlpha: 0.5
@@ -24,16 +25,19 @@ MonoBehaviour:
   featherInherit: 0.35
   featherLifetime: {x: 0.5, y: 0.9}
   featherSize: {x: 0.35, y: 0.65}
+  recoveryBurst: {fileID: 9152933341096256034, guid: c1f42f841aeba5049941c4bdf4081927, type: 3}
   igniteCount: {x: 16, y: 24}
   igniteRadius: 2.2
   igniteSpeed: {x: 3, y: 8}
   igniteLifetime: {x: 0.3, y: 0.6}
   igniteSize: {x: 0.9, y: 1.8}
-  fallDustCount: {x: 16, y: 24}
-  fallDustSpeed: {x: 2.5, y: 6.5}
+  fallAshMaterial: {fileID: 2100000, guid: 9ede0caf0913a1d4ba4a25f7bddbe1cf, type: 2}
+  fallAshWavePrefab: {fileID: 2119108018502669281, guid: 6a1713ad36dc3a041a02093e969f6bf3, type: 3}
+  fallDustCount: {x: 34, y: 40}
+  fallDustSpeed: {x: 3.2, y: 7.6}
   fallDustLifetime: {x: 0.8, y: 1.4}
-  fallDustSize: {x: 1.6, y: 3.2}
-  fallDustRadius: 2
+  fallDustSize: {x: 2.7, y: 5.2}
+  fallDustRadius: 3.5
   bubbleRate: 6
   bubbleMax: 12
   bubbleLifetime: {x: 0.9, y: 1.6}

@@ -104,6 +104,7 @@ namespace TanShadow.Summer
         Quaternion heroStartRotation;
 
         float timer, holdTime, moveDuration;
+        float recoverySincePeak;
         Vector3 moveFrom, moveTo, faceFrom, faceTo;
         float takeOffTurn, departTurn, landTurn;
         float ringStart, takeOffLift, takeOffDuration;   // взлёт с героиней: откуда на кольце, запас высоты, длительность   // на сколько поворачивает птица, с учётом стороны (Turn), °
@@ -896,25 +897,40 @@ namespace TanShadow.Summer
         void TickRegenerate(float dt)
         {
             bool opensLava = Cuts == tuning.lavaAfterCuts && lava != null && !lava.IsOpen;
-            // Лава не открывается под ногами: если героиня стоит в засыпанном русле, птица ждёт в полной вспышке.
+            // Лава не открывается под ногами героини. Останавливаем фазу на границе открытия русла.
             bool heroInChannel = opensLava && !lavaRequested && lava.IsOnDryChannel(hero.Body.position);
-            if (!(heroInChannel && timer + dt >= tuning.regenerateTime * 0.5f)) timer += dt;
+            float previousTimer = timer;
+            timer += dt;
+            if (heroInChannel) timer = Mathf.Min(timer, tuning.regenerateTime * 0.5f);
             float t = Mathf.Clamp01(timer / tuning.regenerateTime);
             // Встаёт (первая треть), расправляет крылья и вспыхивает, хвост отрастает из огня.
             float up = Mathf.SmoothStep(0f, 1f, t / 0.3f);
             PlaceBird(moveTo, faceFrom, Mathf.Lerp(35f, 0f, up), fallRoll * (1f - up));
-            float open = Mathf.SmoothStep(0f, 1f, (t - 0.2f) / 0.25f) * (1f - Mathf.SmoothStep(0f, 1f, (t - 0.85f) / 0.15f));
+            var ignition = tuning.recoveryIgnition;
             if (t < 0.3f) bird.Play(ZhuqueBird.Rise, -1f, tuning.regenerateTime * 0.3f);
-            else bird.Play(ZhuqueBird.Recovery, -1f, tuning.regenerateTime * 0.7f);
+            else bird.Play(ZhuqueBird.Recovery, ignition != null ? 0.10f : -1f, tuning.regenerateTime * 0.7f);
             bird.SetLying(1f - Mathf.SmoothStep(0f, 1f, t / 0.15f));
             // Вспышка (VFX SU-05): резкий подъём, когда крылья расправляются, короткий пик и спад. На пике
             // начинает отрастать хвост — его появление прячет огненный выброс (SU-06, событие Ignited).
-            float flare = Mathf.SmoothStep(0f, 1f, (t - IgniteAt + 0.12f) / 0.12f) * (1f - Mathf.SmoothStep(0f, 1f, (t - IgniteAt - 0.05f) / 0.55f));
-            bird.SetGlow(flare * tuning.regenerateGlow);
-            if (t >= IgniteAt && timer - dt < IgniteAt * tuning.regenerateTime) Ignited?.Invoke(bird.BodyCenter);
+            float peak = ignition != null ? ignition.peak : IgniteAt;
+            float peakTime = peak * tuning.regenerateTime;
+            if (ignition != null)
+            {
+                // Свет гаснет и при ожидании героини в русле после третьего удара.
+                recoverySincePeak = previousTimer < peakTime ? timer - peakTime : recoverySincePeak + dt;
+                bird.SetRecoveryGlow(ignition, recoverySincePeak);
+            }
+            else
+            {
+                float rise = Mathf.SmoothStep(0f, 1f, (t - peak + 0.12f) / 0.12f);
+                float decay = 1f - Mathf.SmoothStep(0f, 1f, (t - peak - 0.05f) / 0.55f);
+                bird.SetGlow(rise * decay * tuning.regenerateGlow);
+            }
+            if (previousTimer < peakTime && timer >= peakTime) Ignited?.Invoke(bird.BodyCenter);
             bird.SetTailHang(1f);
             DrapeTail(bird.transform.forward);
-            bird.SetTailLength(Mathf.Lerp(tuning.cutStub, 1f, Mathf.SmoothStep(0f, 1f, (t - IgniteAt) / 0.55f)));
+            float tailGrowth = (t - peak) / (ignition != null ? 1f - peak : 0.55f);
+            bird.SetTailLength(Mathf.Lerp(tuning.cutStub, 1f, Mathf.SmoothStep(0f, 1f, tailGrowth)));
             bird.LookForward(dt);
 
             // Третье восстановление открывает лавовые реки из центра долины.
@@ -1327,6 +1343,8 @@ namespace TanShadow.Summer
 
         void Enter(ZhuqueState next)
         {
+            if (State == ZhuqueState.Regenerate && next != ZhuqueState.Regenerate && bird != null)
+                bird.SetGlow(0f);
             State = next;
             StateChanged?.Invoke(next);
         }

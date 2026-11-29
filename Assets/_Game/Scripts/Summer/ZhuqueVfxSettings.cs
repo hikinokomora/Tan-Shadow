@@ -8,6 +8,9 @@ namespace TanShadow.Summer
     [CreateAssetMenu(menuName = "Tan Shadow/Summer/Zhuque VFX Settings", fileName = "ZhuqueVfxSettings")]
     public sealed class ZhuqueVfxSettings : ScriptableObject
     {
+        [Header("SU-02 Пыль при кувырке")]
+        public Material rollAshMaterial;
+
         [Header("SU-03 Скоростной ветер [Tbd]")]
         [Tooltip("Появление и исчезновение полос, с (инструкция: 0.15–0.3)")]
         [Min(0.01f)] public float windFadeIn = 0.2f, windFadeOut = 0.25f;
@@ -34,7 +37,8 @@ namespace TanShadow.Summer
         [Tooltip("Размер пера, м")]
         public Vector2 featherSize = new Vector2(0.35f, 0.65f);
 
-        [Header("SU-06 Огненная вспышка [Tbd]")]
+        [Header("SU-06 Огненная вспышка")]
+        public ZhuqueFireburst recoveryBurst;
         [Tooltip("Частиц на вспышку (инструкция: 12–24)")]
         public Vector2Int igniteCount = new Vector2Int(16, 24);
         [Tooltip("Радиус области корпуса и крыльев, откуда вылетает огонь, м")]
@@ -44,7 +48,9 @@ namespace TanShadow.Summer
         public Vector2 igniteLifetime = new Vector2(0.3f, 0.6f);
         public Vector2 igniteSize = new Vector2(0.9f, 1.8f);
 
-        [Header("SU-07 Пыль при падении птицы [Tbd]")]
+        [Header("SU-07 Пыль при падении птицы")]
+        public Material fallAshMaterial;
+        public ParticleSystem fallAshWavePrefab;
         [Tooltip("Частиц (инструкция: 15–25)")]
         public Vector2Int fallDustCount = new Vector2Int(16, 24);
         [Tooltip("Скорость вдоль поверхности, м/с")]

@@ -103,6 +103,8 @@ namespace TanShadow.MotionMatchingLab
         bool hasFootHistory, leftCatchingUp, rightCatchingUp;
 
         public bool Ready => idle != null;
+        public Transform LeftToe => leftLeg.toe;
+        public Transform RightToe => rightLeg.toe;
         public string ClipName => weight > 0f && current != null ? current.label : string.Empty;
         public bool Pivoting { get; private set; }
         bool Turning => !turnCancelled && current != null && current.role == Role.Turn && (currentTime < current.turnEnd - .055f

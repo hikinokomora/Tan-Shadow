@@ -62,7 +62,22 @@ namespace TanShadow.MotionMatchingLab
         bool advanceStride;
         float time, blendTime, blendLength, pace = 1f, alignDuration, verticalSpeed, yawSpeed;
 
+        bool externallyCarried;
         public bool Ready => graph.IsValid();
+        public bool MotionMatchingReady => HasMotionMatching;
+        public bool GroundStride => state == State.Ground && advanceStride && capsule && capsule.isGrounded;
+        public bool IsSlashing => state == State.Attack;
+        public Transform LeftToe => motionMatcher?.LeftToe;
+        public Transform RightToe => motionMatcher?.RightToe;
+
+        public void SetExternalCarry(bool carried)
+        {
+            if (externallyCarried == carried) return;
+            externallyCarried = carried;
+            if (!Ready) return;
+            ResetPose();
+            if (carried) Begin(State.Hang, Clip.Hang, .11f);
+        }
         public bool IsDiving => state == State.Dive;
         public bool InputEnabled { get; set; } = true;
         public Transform Takeoff => takeoff;
@@ -155,6 +170,13 @@ namespace TanShadow.MotionMatchingLab
         {
             if (!Ready)
                 return;
+            if (externallyCarried)
+            {
+                if (state == State.Hang && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+                    Begin(State.Stab, Clip.Stab, .07f);
+                Tick(Vector2.zero, false, false, false, false, false, false, Time.deltaTime);
+                return;
+            }
             if (!InputEnabled)
             {
                 if (state == State.Attack)

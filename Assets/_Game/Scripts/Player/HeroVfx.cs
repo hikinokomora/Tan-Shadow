@@ -21,6 +21,8 @@ namespace TanShadow.Player
         public ParticleSystem rebound;
         [Tooltip("Пыль кувырка (world space)")]
         public ParticleSystem rollDust;
+        public bool emitStepAsh;
+        public TanShadow.MotionMatchingLab.MotionLabGuardian guardian;
         [Tooltip("Плоский квадрат 1×1 в плоскости XZ и материал затемнения (TanShadow/VfxUnlit, Multiply)")]
         public Mesh footprintMesh;
         public Material footprintMaterial;
@@ -37,6 +39,7 @@ namespace TanShadow.Player
         Transform leftFoot, rightFoot;
         bool leftDown = true, rightDown = true;
         PlayerState lastState;
+        bool guardianDiving;
         Vector3 lastPosition;
 
         Transform[] prints;
@@ -126,6 +129,15 @@ namespace TanShadow.Player
                 Step(leftFoot, ref leftDown, walking);
                 Step(rightFoot, ref rightDown, walking);
             }
+            if (guardian != null)
+            {
+                bool diving = guardian.IsDiving;
+                if (diving && !guardianDiving) RollBurst(transform.forward);
+                guardianDiving = diving;
+                if (trail != null) OnPhase(guardian.IsSlashing ? AttackPhase.Active : AttackPhase.None);
+                Step(guardian.LeftToe, ref leftDown, guardian.GroundStride);
+                Step(guardian.RightToe, ref rightDown, guardian.GroundStride);
+            }
             FadePrints(Time.deltaTime);
         }
 
@@ -160,12 +172,25 @@ namespace TanShadow.Player
         {
             if (foot == null) return;
             float h = foot.position.y - transform.position.y;
-            if (down) { if (h > settings.footReleaseHeight) down = false; return; }
-            if (h > settings.footContactHeight) return;
+            if (down) { if (h > (guardian != null ? .080f : settings.footReleaseHeight)) down = false; return; }
+            if (h > (guardian != null ? .052f : settings.footContactHeight)) return;
             down = true;
             if (!walking || !SoftGround(foot.position + Vector3.up * 0.3f, 0.6f, out var hit)) return;
             PlacePrint(hit.point, hit.normal, transform.forward);
             SoftStep?.Invoke(hit.point);
+            if (!emitStepAsh || rollDust == null) return;
+            for (int i = 0; i < 2; i++)
+            {
+                rollDust.Emit(new ParticleSystem.EmitParams
+                {
+                    position = hit.point + hit.normal * .055f + Random.insideUnitSphere * .06f,
+                    velocity = -transform.forward * Random.Range(.25f, .65f) + hit.normal * Random.Range(.25f, .5f),
+                    startLifetime = Random.Range(.24f, .37f),
+                    startSize = Random.Range(.22f, .34f),
+                    startColor = groundColor,
+                    rotation = Random.Range(-24f, 24f)
+                }, 1);
+            }
         }
 
         void BuildPrints()

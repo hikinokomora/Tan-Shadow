@@ -1,0 +1,586 @@
+{
+  "assetCategories": {
+    "decal": {
+      "debris": {
+        "other": {}
+      }
+    }
+  },
+  "averageColor": "#000000",
+  "categories": [
+    "atlas",
+    "decals",
+    "rock"
+  ],
+  "comp_version": 1,
+  "description": "",
+  "displacementBias": 0.751759,
+  "displacementCalibrationAccuracy": 0.92478,
+  "displacementScale": 17.542831,
+  "environment": {
+    "biome": "undefined",
+    "region": "Europe"
+  },
+  "highest_available_res": 8192,
+  "id": "uinldjlo",
+  "json": {
+    "contentLength": 12480,
+    "uri": "uinldjlo.json"
+  },
+  "maps": [
+    {
+      "averageColor": "#ACACAC",
+      "bitDepth": 32,
+      "colorSpace": "sRGB",
+      "contentLength": 96731825,
+      "maxIntensity": 231,
+      "mimeType": "image/x-exr",
+      "minIntensity": 89,
+      "name": "AO",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "ao",
+      "uri": "uinldjlo_8K_AO.exr"
+    },
+    {
+      "averageColor": "#ACACAC",
+      "bitDepth": 8,
+      "colorSpace": "sRGB",
+      "contentLength": 7330108,
+      "maxIntensity": 231,
+      "mimeType": "image/jpeg",
+      "minIntensity": 89,
+      "name": "AO",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "ao",
+      "uri": "uinldjlo_8K_AO.jpg"
+    },
+    {
+      "averageColor": "#9F9385",
+      "bitDepth": 16,
+      "colorSpace": "sRGB",
+      "contentLength": 48294898,
+      "maxIntensity": 170,
+      "mimeType": "image/x-exr",
+      "minIntensity": 127,
+      "name": "Basecolor",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "basecolor",
+      "uri": "uinldjlo_8K_Basecolor.exr"
+    },
+    {
+      "averageColor": "#9F9385",
+      "bitDepth": 8,
+      "colorSpace": "sRGB",
+      "contentLength": 6306147,
+      "maxIntensity": 170,
+      "mimeType": "image/jpeg",
+      "minIntensity": 127,
+      "name": "Basecolor",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "basecolor",
+      "uri": "uinldjlo_8K_Basecolor.jpg"
+    },
+    {
+      "averageColor": "#808080",
+      "bitDepth": 32,
+      "colorSpace": "Linear",
+      "contentLength": 147121940,
+      "maxIntensity": 255,
+      "mimeType": "image/x-exr",
+      "minIntensity": 0,
+      "name": "Bump",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "bump",
+      "uri": "uinldjlo_8K_Bump.exr"
+    },
+    {
+      "averageColor": "#808080",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 10843478,
+      "maxIntensity": 255,
+      "mimeType": "image/jpeg",
+      "minIntensity": 0,
+      "name": "Bump",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "bump",
+      "uri": "uinldjlo_8K_Bump.jpg"
+    },
+    {
+      "averageColor": "#FFFFFF",
+      "bitDepth": 32,
+      "colorSpace": "sRGB",
+      "contentLength": 137412355,
+      "maxIntensity": 255,
+      "mimeType": "image/x-exr",
+      "minIntensity": 255,
+      "name": "Cavity",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "cavity",
+      "uri": "uinldjlo_8K_Cavity.exr"
+    },
+    {
+      "averageColor": "#FFFFFF",
+      "bitDepth": 8,
+      "colorSpace": "sRGB",
+      "contentLength": 8057831,
+      "maxIntensity": 255,
+      "mimeType": "image/jpeg",
+      "minIntensity": 255,
+      "name": "Cavity",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "cavity",
+      "uri": "uinldjlo_8K_Cavity.jpg"
+    },
+    {
+      "averageColor": "#A4A4A4",
+      "bitDepth": 32,
+      "colorSpace": "Linear",
+      "contentLength": 107016011,
+      "maxIntensity": 177,
+      "mimeType": "image/x-exr",
+      "minIntensity": 145,
+      "name": "Displacement",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "displacement",
+      "uri": "uinldjlo_8K_Displacement.exr"
+    },
+    {
+      "averageColor": "#A4A4A4",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 1937174,
+      "maxIntensity": 177,
+      "mimeType": "image/jpeg",
+      "minIntensity": 145,
+      "name": "Displacement",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "displacement",
+      "uri": "uinldjlo_8K_Displacement.jpg"
+    },
+    {
+      "averageColor": "#262626",
+      "bitDepth": 32,
+      "colorSpace": "Linear",
+      "contentLength": 47879860,
+      "maxIntensity": 54,
+      "mimeType": "image/x-exr",
+      "minIntensity": 25,
+      "name": "Gloss",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "gloss",
+      "uri": "uinldjlo_8K_Gloss.exr"
+    },
+    {
+      "averageColor": "#262626",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 9427597,
+      "maxIntensity": 54,
+      "mimeType": "image/jpeg",
+      "minIntensity": 25,
+      "name": "Gloss",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "gloss",
+      "uri": "uinldjlo_8K_Gloss.jpg"
+    },
+    {
+      "averageColor": "#787EE7",
+      "bitDepth": 16,
+      "colorSpace": "Linear",
+      "contentLength": 48960451,
+      "maxIntensity": 175,
+      "mimeType": "image/x-exr",
+      "minIntensity": 78,
+      "name": "Normal",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "normal",
+      "uri": "uinldjlo_8K_Normal.exr"
+    },
+    {
+      "averageColor": "#787EE7",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 8559520,
+      "maxIntensity": 175,
+      "mimeType": "image/jpeg",
+      "minIntensity": 78,
+      "name": "Normal",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "normal",
+      "uri": "uinldjlo_8K_Normal.jpg"
+    },
+    {
+      "averageColor": "#030303",
+      "bitDepth": 32,
+      "colorSpace": "Linear",
+      "contentLength": 3817720,
+      "maxIntensity": 255,
+      "mimeType": "image/x-exr",
+      "minIntensity": 0,
+      "name": "Opacity",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "opacity",
+      "uri": "uinldjlo_8K_Opacity.exr"
+    },
+    {
+      "averageColor": "#030303",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 1147892,
+      "maxIntensity": 255,
+      "mimeType": "image/jpeg",
+      "minIntensity": 0,
+      "name": "Opacity",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "opacity",
+      "uri": "uinldjlo_8K_Opacity.jpg"
+    },
+    {
+      "averageColor": "#D9D9D9",
+      "bitDepth": 32,
+      "colorSpace": "Linear",
+      "contentLength": 51998509,
+      "maxIntensity": 230,
+      "mimeType": "image/x-exr",
+      "minIntensity": 201,
+      "name": "Roughness",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "roughness",
+      "uri": "uinldjlo_8K_Roughness.exr"
+    },
+    {
+      "averageColor": "#D9D9D9",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 8480514,
+      "maxIntensity": 230,
+      "mimeType": "image/jpeg",
+      "minIntensity": 201,
+      "name": "Roughness",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "roughness",
+      "uri": "uinldjlo_8K_Roughness.jpg"
+    },
+    {
+      "averageColor": "#383838",
+      "bitDepth": 16,
+      "colorSpace": "sRGB",
+      "contentLength": 34298759,
+      "maxIntensity": 56,
+      "mimeType": "image/x-exr",
+      "minIntensity": 56,
+      "name": "Specular",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "specular",
+      "uri": "uinldjlo_8K_Specular.exr"
+    },
+    {
+      "averageColor": "#383838",
+      "bitDepth": 8,
+      "colorSpace": "sRGB",
+      "contentLength": 4032532,
+      "maxIntensity": 56,
+      "mimeType": "image/jpeg",
+      "minIntensity": 56,
+      "name": "Specular",
+      "physicalSize": "2x2",
+      "resolution": "8192x8192",
+      "type": "specular",
+      "uri": "uinldjlo_8K_Specular.jpg"
+    }
+  ],
+  "meta": [
+    {
+      "key": "scanArea",
+      "name": "Scan Area",
+      "value": "2x2 m"
+    },
+    {
+      "key": "height",
+      "name": "Height",
+      "value": "0.006 m"
+    },
+    {
+      "key": "tileable",
+      "name": "Tileable",
+      "value": true
+    },
+    {
+      "key": "tiling_directions",
+      "name": "Tiling Directions",
+      "value": [
+        "x",
+        "y"
+      ]
+    },
+    {
+      "key": "texelDensity",
+      "name": "Texel Density",
+      "value": "4096 px/m"
+    },
+    {
+      "key": "calibration",
+      "name": "Calibration",
+      "value": "GretagMacbeth ColorChecker Color Rendition Chart"
+    },
+    {
+      "key": "scanner",
+      "name": "Scanner",
+      "value": "MKX"
+    }
+  ],
+  "models": [],
+  "name": "Scattered Seashells",
+  "pack": null,
+  "physicalSize": null,
+  "points": 1,
+  "previews": {
+    "images": [
+      {
+        "contentLength": 112522,
+        "resolution": "360x360",
+        "tags": [
+          "thumb"
+        ],
+        "uri": "uinldjlo_Grid_360.png"
+      },
+      {
+        "contentLength": 147024,
+        "resolution": "420x420",
+        "tags": [
+          "thumb"
+        ],
+        "uri": "uinldjlo_Grid_420.png"
+      },
+      {
+        "contentLength": 376636,
+        "resolution": "720x720",
+        "tags": [
+          "thumb",
+          "retina"
+        ],
+        "uri": "uinldjlo_Grid_720.png"
+      },
+      {
+        "contentLength": 487100,
+        "resolution": "840x840",
+        "tags": [
+          "thumb",
+          "retina"
+        ],
+        "uri": "uinldjlo_Grid_840.png"
+      },
+      {
+        "contentLength": 1797353,
+        "resolution": "1440x768",
+        "tags": [
+          "preview",
+          "clay"
+        ],
+        "uri": "uinldjlo_PopupClay_1440.png"
+      },
+      {
+        "contentLength": 3282895,
+        "resolution": "1920x1080",
+        "tags": [
+          "preview",
+          "clay"
+        ],
+        "uri": "uinldjlo_PopupClay_1920.png"
+      },
+      {
+        "contentLength": 6844634,
+        "resolution": "2880x1536",
+        "tags": [
+          "preview",
+          "clay",
+          "retina"
+        ],
+        "uri": "uinldjlo_PopupClay_2880.png"
+      },
+      {
+        "contentLength": 11832165,
+        "resolution": "3840x2160",
+        "tags": [
+          "preview",
+          "clay",
+          "retina"
+        ],
+        "uri": "uinldjlo_PopupClay_3840.png"
+      },
+      {
+        "contentLength": 1583144,
+        "resolution": "1440x768",
+        "tags": [
+          "preview"
+        ],
+        "uri": "uinldjlo_Popup_1440.png"
+      },
+      {
+        "contentLength": 2910592,
+        "resolution": "1920x1080",
+        "tags": [
+          "preview"
+        ],
+        "uri": "uinldjlo_Popup_1920.png"
+      },
+      {
+        "contentLength": 6073197,
+        "resolution": "2880x1536",
+        "tags": [
+          "preview",
+          "retina"
+        ],
+        "uri": "uinldjlo_Popup_2880.png"
+      },
+      {
+        "contentLength": 10939844,
+        "resolution": "3840x2160",
+        "tags": [
+          "preview",
+          "retina"
+        ],
+        "uri": "uinldjlo_Popup_3840.png"
+      }
+    ],
+    "relativeSize": "1x1",
+    "scaleReferences": []
+  },
+  "process_date": "2024-04-17 02:35:55",
+  "properties": [],
+  "referencePreviews": {
+    "maps": [],
+    "models": []
+  },
+  "references": [],
+  "revised": false,
+  "revision": 0,
+  "semanticTags": {
+    "architectural_style": {},
+    "asset_type": "decal",
+    "color": [
+      "Brown"
+    ],
+    "contains": [
+      "shells",
+      "Limpets",
+      "Limpets Shells",
+      "Seashells"
+    ],
+    "country": "United Kingdom",
+    "descriptive": [
+      "Rough",
+      "Dirty",
+      "Scattered",
+      " Round"
+    ],
+    "environment": [
+      "ocean biome"
+    ],
+    "industry": [
+      "archviz",
+      "games",
+      "VFX"
+    ],
+    "interior_exterior": [
+      "exterior"
+    ],
+    "locations": {
+      "Europe": {
+        "United Kingdom": {}
+      }
+    },
+    "maxSize": 2,
+    "minSize": 2,
+    "name": "Scattered Seashells",
+    "region": "Europe",
+    "resolution": 8192,
+    "state": [
+      "old"
+    ],
+    "subject_matter": "nature",
+    "theme": [
+      "Beach",
+      "Coastline",
+      "Seashore",
+      "Outdoors",
+      "Nature",
+      "Seaside",
+      "Shore",
+      "Coastal",
+      "Shoreline",
+      "Ocean",
+      "Whitley",
+      "bay"
+    ]
+  },
+  "tags": [
+    "decal",
+    "brown",
+    "nature",
+    "exteriors",
+    "beach",
+    "sea shells",
+    "shells",
+    "lempets",
+    "rough",
+    "dirty"
+  ],
+  "texelDensity": 4096,
+  "texture_type": "basic",
+  "ue_plugin_archives": [
+    {
+      "contentLength": 39542703,
+      "gltfVersion": "2.0",
+      "tier": 0,
+      "type": "gltf",
+      "uri": "ue_plugin_archives/tier_0/uinldjlo_tier_0.zip",
+      "version": 1
+    },
+    {
+      "contentLength": 16020344,
+      "gltfVersion": "2.0",
+      "tier": 1,
+      "type": "gltf",
+      "uri": "ue_plugin_archives/tier_1/uinldjlo_tier_1.zip",
+      "version": 1
+    },
+    {
+      "contentLength": 4768127,
+      "gltfVersion": "2.0",
+      "tier": 2,
+      "type": "gltf",
+      "uri": "ue_plugin_archives/tier_2/uinldjlo_tier_2.zip",
+      "version": 1
+    },
+    {
+      "contentLength": 892052,
+      "gltfVersion": "2.0",
+      "tier": 3,
+      "type": "gltf",
+      "uri": "ue_plugin_archives/tier_3/uinldjlo_tier_3.zip",
+      "version": 1
+    }
+  ],
+  "version": 2
+}

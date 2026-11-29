@@ -1,0 +1,579 @@
+{
+  "assetCategories": {
+    "surface": {
+      "sand": {
+        "beach": {},
+        "desert": {}
+      }
+    }
+  },
+  "averageColor": "#252420",
+  "categories": [
+    "surface",
+    "ground",
+    "gravel"
+  ],
+  "comp_version": 1,
+  "description": "",
+  "displacementBias": 0.295313,
+  "displacementCalibrationAccuracy": 0.878712,
+  "displacementScale": 1.449752,
+  "environment": {
+    "biome": "undefined",
+    "region": "undefined"
+  },
+  "highest_available_res": 8192,
+  "id": "smmleglb",
+  "json": {
+    "contentLength": 12416,
+    "uri": "smmleglb.json"
+  },
+  "maps": [
+    {
+      "averageColor": "#E2E2E2",
+      "bitDepth": 32,
+      "colorSpace": "sRGB",
+      "contentLength": 96629627,
+      "maxIntensity": 253,
+      "mimeType": "image/x-exr",
+      "minIntensity": 158,
+      "name": "AO",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "ao",
+      "uri": "smmleglb_8K_AO.exr"
+    },
+    {
+      "averageColor": "#E2E2E2",
+      "bitDepth": 8,
+      "colorSpace": "sRGB",
+      "contentLength": 39471294,
+      "maxIntensity": 253,
+      "mimeType": "image/jpeg",
+      "minIntensity": 158,
+      "name": "AO",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "ao",
+      "uri": "smmleglb_8K_AO.jpg"
+    },
+    {
+      "averageColor": "#252420",
+      "bitDepth": 16,
+      "colorSpace": "sRGB",
+      "contentLength": 283332162,
+      "maxIntensity": 159,
+      "mimeType": "image/x-exr",
+      "minIntensity": 0,
+      "name": "Basecolor",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "basecolor",
+      "uri": "smmleglb_8K_Basecolor.exr"
+    },
+    {
+      "averageColor": "#252420",
+      "bitDepth": 8,
+      "colorSpace": "sRGB",
+      "contentLength": 54406249,
+      "maxIntensity": 159,
+      "mimeType": "image/jpeg",
+      "minIntensity": 0,
+      "name": "Basecolor",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "basecolor",
+      "uri": "smmleglb_8K_Basecolor.jpg"
+    },
+    {
+      "averageColor": "#808080",
+      "bitDepth": 32,
+      "colorSpace": "Linear",
+      "contentLength": 216179007,
+      "maxIntensity": 255,
+      "mimeType": "image/x-exr",
+      "minIntensity": 0,
+      "name": "Bump",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "bump",
+      "uri": "smmleglb_8K_Bump.exr"
+    },
+    {
+      "averageColor": "#808080",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 31706526,
+      "maxIntensity": 255,
+      "mimeType": "image/jpeg",
+      "minIntensity": 0,
+      "name": "Bump",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "bump",
+      "uri": "smmleglb_8K_Bump.jpg"
+    },
+    {
+      "averageColor": "#ECECEC",
+      "bitDepth": 32,
+      "colorSpace": "sRGB",
+      "contentLength": 95430471,
+      "maxIntensity": 255,
+      "mimeType": "image/x-exr",
+      "minIntensity": 102,
+      "name": "Cavity",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "cavity",
+      "uri": "smmleglb_8K_Cavity.exr"
+    },
+    {
+      "averageColor": "#ECECEC",
+      "bitDepth": 8,
+      "colorSpace": "sRGB",
+      "contentLength": 47691171,
+      "maxIntensity": 255,
+      "mimeType": "image/jpeg",
+      "minIntensity": 102,
+      "name": "Cavity",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "cavity",
+      "uri": "smmleglb_8K_Cavity.jpg"
+    },
+    {
+      "averageColor": "#828282",
+      "bitDepth": 32,
+      "colorSpace": "Linear",
+      "contentLength": 114336201,
+      "maxIntensity": 143,
+      "mimeType": "image/x-exr",
+      "minIntensity": 124,
+      "name": "Displacement",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "displacement",
+      "uri": "smmleglb_8K_Displacement.exr"
+    },
+    {
+      "averageColor": "#828282",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 8071921,
+      "maxIntensity": 143,
+      "mimeType": "image/jpeg",
+      "minIntensity": 124,
+      "name": "Displacement",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "displacement",
+      "uri": "smmleglb_8K_Displacement.jpg"
+    },
+    {
+      "averageColor": "#0E0E0E",
+      "bitDepth": 32,
+      "colorSpace": "Linear",
+      "contentLength": 110989706,
+      "maxIntensity": 25,
+      "mimeType": "image/x-exr",
+      "minIntensity": 3,
+      "name": "Gloss",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "gloss",
+      "uri": "smmleglb_8K_Gloss.exr"
+    },
+    {
+      "averageColor": "#0E0E0E",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 16704519,
+      "maxIntensity": 25,
+      "mimeType": "image/jpeg",
+      "minIntensity": 3,
+      "name": "Gloss",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "gloss",
+      "uri": "smmleglb_8K_Gloss.jpg"
+    },
+    {
+      "averageColor": "#8181E0",
+      "bitDepth": 16,
+      "colorSpace": "Linear",
+      "contentLength": 249791442,
+      "maxIntensity": 223,
+      "mimeType": "image/x-exr",
+      "minIntensity": 41,
+      "name": "Normal",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "normal",
+      "uri": "smmleglb_8K_Normal.exr"
+    },
+    {
+      "averageColor": "#8181E0",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 118501429,
+      "maxIntensity": 223,
+      "mimeType": "image/jpeg",
+      "minIntensity": 41,
+      "name": "Normal",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "normal",
+      "uri": "smmleglb_8K_Normal.jpg"
+    },
+    {
+      "averageColor": "#F1F1F1",
+      "bitDepth": 32,
+      "colorSpace": "Linear",
+      "contentLength": 110311090,
+      "maxIntensity": 252,
+      "mimeType": "image/x-exr",
+      "minIntensity": 230,
+      "name": "Roughness",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "roughness",
+      "uri": "smmleglb_8K_Roughness.exr"
+    },
+    {
+      "averageColor": "#F1F1F1",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 16668178,
+      "maxIntensity": 252,
+      "mimeType": "image/jpeg",
+      "minIntensity": 230,
+      "name": "Roughness",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "roughness",
+      "uri": "smmleglb_8K_Roughness.jpg"
+    },
+    {
+      "averageColor": "#333333",
+      "bitDepth": 16,
+      "colorSpace": "sRGB",
+      "contentLength": 192689780,
+      "maxIntensity": 22.44,
+      "mimeType": "image/x-exr",
+      "minIntensity": 56.1,
+      "name": "Specular",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "specular",
+      "uri": "smmleglb_8K_Specular.exr"
+    },
+    {
+      "averageColor": "#333333",
+      "bitDepth": 8,
+      "colorSpace": "sRGB",
+      "contentLength": 30061450,
+      "maxIntensity": 22.44,
+      "mimeType": "image/jpeg",
+      "minIntensity": 56.1,
+      "name": "Specular",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "specular",
+      "uri": "smmleglb_8K_Specular.jpg"
+    }
+  ],
+  "meta": [
+    {
+      "key": "scanArea",
+      "name": "Scan Area",
+      "value": "0.5x0.5 m"
+    },
+    {
+      "key": "height",
+      "name": "Height",
+      "value": "0.015 m"
+    },
+    {
+      "key": "tileable",
+      "name": "Tileable",
+      "value": true
+    },
+    {
+      "key": "texelDensity",
+      "name": "Texel Density",
+      "value": "16384 px/m"
+    },
+    {
+      "key": "calibration",
+      "name": "Calibration",
+      "value": "GretagMacbeth ColorChecker Color Rendition Chart"
+    },
+    {
+      "key": "scanner",
+      "name": "Scanner",
+      "value": "MKX"
+    }
+  ],
+  "models": [],
+  "name": "Icelandic Lava Sand",
+  "pack": {
+    "_id": "iceland",
+    "name": "Iceland"
+  },
+  "physicalSize": null,
+  "points": 2,
+  "previews": {
+    "images": [
+      {
+        "contentLength": 243290,
+        "resolution": "360x360",
+        "tags": [
+          "thumb"
+        ],
+        "uri": "smmleglb_Grid_360.png"
+      },
+      {
+        "contentLength": 331371,
+        "resolution": "420x420",
+        "tags": [
+          "thumb"
+        ],
+        "uri": "smmleglb_Grid_420.png"
+      },
+      {
+        "contentLength": 991751,
+        "resolution": "720x720",
+        "tags": [
+          "thumb",
+          "retina"
+        ],
+        "uri": "smmleglb_Grid_720.png"
+      },
+      {
+        "contentLength": 1351270,
+        "resolution": "840x840",
+        "tags": [
+          "thumb",
+          "retina"
+        ],
+        "uri": "smmleglb_Grid_840.png"
+      },
+      {
+        "contentLength": 3199544,
+        "resolution": "1440x768",
+        "tags": [
+          "preview",
+          "clay"
+        ],
+        "uri": "smmleglb_PopupClay_1440.png"
+      },
+      {
+        "contentLength": 6065748,
+        "resolution": "1920x1080",
+        "tags": [
+          "preview",
+          "clay"
+        ],
+        "uri": "smmleglb_PopupClay_1920.png"
+      },
+      {
+        "contentLength": 13025536,
+        "resolution": "2880x1536",
+        "tags": [
+          "preview",
+          "clay",
+          "retina"
+        ],
+        "uri": "smmleglb_PopupClay_2880.png"
+      },
+      {
+        "contentLength": 23822891,
+        "resolution": "3840x2160",
+        "tags": [
+          "preview",
+          "clay",
+          "retina"
+        ],
+        "uri": "smmleglb_PopupClay_3840.png"
+      },
+      {
+        "contentLength": 3018341,
+        "resolution": "1440x768",
+        "tags": [
+          "preview",
+          "tiled"
+        ],
+        "uri": "smmleglb_PopupTiled_1440.png"
+      },
+      {
+        "contentLength": 5655302,
+        "resolution": "1920x1080",
+        "tags": [
+          "preview",
+          "tiled"
+        ],
+        "uri": "smmleglb_PopupTiled_1920.png"
+      },
+      {
+        "contentLength": 12034154,
+        "resolution": "2880x1536",
+        "tags": [
+          "preview",
+          "tiled",
+          "retina"
+        ],
+        "uri": "smmleglb_PopupTiled_2880.png"
+      },
+      {
+        "contentLength": 22435174,
+        "resolution": "3840x2160",
+        "tags": [
+          "preview",
+          "tiled",
+          "retina"
+        ],
+        "uri": "smmleglb_PopupTiled_3840.png"
+      },
+      {
+        "contentLength": 2995198,
+        "resolution": "1440x768",
+        "tags": [
+          "preview"
+        ],
+        "uri": "smmleglb_Popup_1440.png"
+      },
+      {
+        "contentLength": 5565800,
+        "resolution": "1920x1080",
+        "tags": [
+          "preview"
+        ],
+        "uri": "smmleglb_Popup_1920.png"
+      },
+      {
+        "contentLength": 11722918,
+        "resolution": "2880x1536",
+        "tags": [
+          "preview",
+          "retina"
+        ],
+        "uri": "smmleglb_Popup_2880.png"
+      },
+      {
+        "contentLength": 21459140,
+        "resolution": "3840x2160",
+        "tags": [
+          "preview",
+          "retina"
+        ],
+        "uri": "smmleglb_Popup_3840.png"
+      }
+    ],
+    "relativeSize": "1x1",
+    "scaleReferences": []
+  },
+  "process_date": "2024-04-17 13:02:25",
+  "properties": [],
+  "referencePreviews": {
+    "maps": [],
+    "models": []
+  },
+  "references": [],
+  "revised": false,
+  "semanticTags": {
+    "architectural_style": {},
+    "asset_type": "surface",
+    "collection": [
+      "Iceland"
+    ],
+    "color": [
+      "black"
+    ],
+    "contains": [
+      "sand"
+    ],
+    "descriptive": [
+      "fine"
+    ],
+    "environment": [
+      "tundra biome"
+    ],
+    "industry": [
+      "games",
+      "VFX",
+      "archviz"
+    ],
+    "interior_exterior": [],
+    "locations": {
+      "Europe": {
+        "Iceland": {}
+      }
+    },
+    "maxSize": 0.5,
+    "minSize": 0.5,
+    "name": "Icelandic Lava Sand",
+    "orientation": [],
+    "resolution": 8192,
+    "state": [
+      "old"
+    ],
+    "subject_matter": "nature",
+    "theme": [
+      "lava",
+      " iceland",
+      " magma",
+      " lava field",
+      " volcanic",
+      "ground"
+    ]
+  },
+  "tags": [
+    "grey",
+    "charcoal",
+    "black",
+    "iceland",
+    "surface",
+    "heavy clay soil",
+    "porous",
+    "light weight rock",
+    "archviz",
+    "icelandic"
+  ],
+  "texelDensity": 16384,
+  "texture_type": "basic",
+  "ue_plugin_archives": [
+    {
+      "contentLength": 335968749,
+      "gltfVersion": "2.0",
+      "tier": 0,
+      "type": "gltf",
+      "uri": "ue_plugin_archives/tier_0/smmleglb_tier_0.zip",
+      "version": 1
+    },
+    {
+      "contentLength": 113459195,
+      "gltfVersion": "2.0",
+      "tier": 1,
+      "type": "gltf",
+      "uri": "ue_plugin_archives/tier_1/smmleglb_tier_1.zip",
+      "version": 1
+    },
+    {
+      "contentLength": 27269271,
+      "gltfVersion": "2.0",
+      "tier": 2,
+      "type": "gltf",
+      "uri": "ue_plugin_archives/tier_2/smmleglb_tier_2.zip",
+      "version": 1
+    },
+    {
+      "contentLength": 2587434,
+      "gltfVersion": "2.0",
+      "tier": 3,
+      "type": "gltf",
+      "uri": "ue_plugin_archives/tier_3/smmleglb_tier_3.zip",
+      "version": 1
+    }
+  ],
+  "version": 2
+}

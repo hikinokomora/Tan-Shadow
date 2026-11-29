@@ -43,6 +43,7 @@ MonoBehaviour:
   fallTime: 1.1
   lieTime: 1.6
   regenerateTime: 2.4
+  recoveryIgnition: {fileID: 11400000, guid: 590b2cf1739b5874c86d3c0a825a0a9c, type: 2}
   regenerateGlow: 0.6
   lavaOpenTime: 2.2
   lavaShadowMargin: 1.5

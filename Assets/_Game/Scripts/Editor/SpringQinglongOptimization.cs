@@ -11,16 +11,23 @@ using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
-// Слой оптимизации Spring_Qinglong по образцу осеннего ForestBake: статические рендереры без LOD
-// объединяются по пространственным чанкам и материалам, каждый чанк получает LOD0/1/2 и LODGroup.
-// Исходные объекты, компоненты и коллайдеры не удаляются и не меняются; их рендеринг подавляет
-// SpringOptimizationLayer (временный forceRenderingOff). Повторный запуск перезаписывает только
-// свои объекты и ассеты с детерминированными именами.
+// Слой оптимизации Spring_Qinglong по образцу осенней локации. Статические скалы без LOD рисуются
+// GPU-инстансингом (LOD0 — исходный меш, LOD1/LOD2 — встроенный MeshLodUtility), тонкая альфа-листва
+// (плющ, орхидеи) объединяется по чанкам и материалам. Исходные объекты, компоненты и коллайдеры
+// не удаляются и не меняются; их рендеринг подавляет SpringOptimizationLayer (временный forceRenderingOff).
+// Повторный запуск перезаписывает только свои объекты и ассеты с детерминированными именами.
 public static class SpringQinglongOptimization
 {
     const string Menu = "Tools/Tan Shadow/Spring/Optimization/";
     const string ScenePath = "Assets/_Game/Scenes/Spring_Qinglong.unity";
     const string Folder = "Assets/_Game/Art/Spring/Optimization/Generated";
+    const string InstancedFolder = Folder + "/Instanced";
+    const string InstanceSetPath = Folder + "/SpringInstances.asset";
+    const string ShadowsFolder = Folder + "/Shadows";
+    const string ShadowMaterialPath = Folder + "/M_SpringShadowProxy.mat";
+    // [Tbd] Чанк теневых прокси меньше чанка листвы: мельче отсечение по каскадам.
+    const float ShadowChunkSize = 60f;
+    const float ShadowLod1Height = 0.3f;
     const string RootName = "Spring_Qinglong_Optimization";
     const string BatchesName = "Batches";
     const string ReportPath = "Logs/SpringQinglongOptimization.md";
@@ -144,6 +151,14 @@ public static class SpringQinglongOptimization
             Probes = r.lightProbeUsage;
             Reflections = r.reflectionProbeUsage;
         }
+
+        GroupKey(GroupKey o, Vector2Int chunk)
+        {
+            this = o;
+            Chunk = chunk;
+        }
+
+        internal GroupKey WithoutChunk() => new(this, Vector2Int.zero);
 
         public bool Equals(GroupKey o) => Chunk == o.Chunk && Material == o.Material && Shadows == o.Shadows &&
             Receive == o.Receive && Layer == o.Layer && RenderingLayers == o.RenderingLayers &&
@@ -284,6 +299,7 @@ public static class SpringQinglongOptimization
         if (r.sharedMaterials.Length == 0 || r.sharedMaterials.Any(m => !m)) return "missing material";
         if (r.sharedMaterials.Any(m => m.renderQueue >= (int)RenderQueue.GeometryLast + 1)) return "transparent (puddles/water)";
         if (r.lightmapIndex >= 0 && r.lightmapIndex < 0xFFFE) return "lightmapped";
+        if (r.HasPropertyBlock()) return "has MaterialPropertyBlock";
         if (r.GetComponentInParent<SkinnedMeshRenderer>(true) || r.GetComponentInParent<Animator>(true) ||
             r.GetComponentInParent<ParticleSystem>(true)) return "animated/skinned/VFX hierarchy";
         foreach (var behaviour in r.GetComponents<MonoBehaviour>())
@@ -308,34 +324,37 @@ public static class SpringQinglongOptimization
     static int BuildSourceLods(PlanData plan, out string report)
     {
         var sb = new StringBuilder();
-        var scratch = new Mesh { name = "SpringOptimization scratch", hideFlags = HideFlags.HideAndDontSave };
         int built = 0;
         foreach (var mesh in plan.Groups.Where(g => g.Kind == Kind.Solid).SelectMany(g => g.Parts).Select(p => p.Mesh)
                      .Distinct().OrderBy(m => AssetDatabase.GetAssetPath(m) + m.name, StringComparer.Ordinal))
         {
-            Read(mesh, out var data);
-            Fill(scratch, data, data.Indices);
-            MeshLodUtility.GenerateMeshLods(scratch, GeneratedLevels.Max() + 2);
-            // Индексы уровней ссылаются на вершины исходника: генератор не должен был переставить буфер вершин.
-            var generated = scratch.vertices;
-            if (generated.Length != data.Positions.Length || generated[0] != data.Positions[0] ||
-                generated[^1] != data.Positions[^1])
-                throw new InvalidDataException($"MeshLodUtility reordered vertices of {mesh.name}; LOD indices would not match.");
-            var levels = new int[mesh.subMeshCount][][];
-            for (int s = 0; s < mesh.subMeshCount; s++)
+            var scratch = new Mesh { name = "SpringOptimization scratch", hideFlags = HideFlags.HideAndDontSave };
+            try
             {
-                levels[s] = new int[GeneratedLevels.Length][];
-                for (int l = 0; l < GeneratedLevels.Length; l++)
+                Read(mesh, out var data);
+                Fill(scratch, data, data.Indices);
+                MeshLodUtility.GenerateMeshLods(scratch, GeneratedLevels.Max() + 2);
+                // Индексы уровней ссылаются на вершины исходника: генератор не должен был переставить буфер вершин.
+                var generated = scratch.vertices;
+                if (generated.Length != data.Positions.Length || generated[0] != data.Positions[0] ||
+                    generated[^1] != data.Positions[^1])
+                    throw new InvalidDataException($"MeshLodUtility reordered vertices of {mesh.name}; LOD indices would not match.");
+                var levels = new int[mesh.subMeshCount][][];
+                for (int s = 0; s < mesh.subMeshCount; s++)
                 {
-                    int level = Mathf.Min(GeneratedLevels[l], scratch.lodCount - 1);
-                    levels[s][l] = scratch.GetIndices(s, level, false);
+                    levels[s] = new int[GeneratedLevels.Length][];
+                    for (int l = 0; l < GeneratedLevels.Length; l++)
+                    {
+                        int level = Mathf.Min(GeneratedLevels[l], scratch.lodCount - 1);
+                        levels[s][l] = scratch.GetIndices(s, level, false);
+                    }
                 }
+                plan.Lods[mesh] = levels;
+                sb.AppendLine($"- {mesh.name}: {string.Join(" / ", GeneratedLevels.Select(l => levels.Sum(s => s[l].Length) / 3))} tris");
+                built++;
             }
-            plan.Lods[mesh] = levels;
-            sb.AppendLine($"- {mesh.name}: {string.Join(" / ", levels[0].Select(i => i.Length / 3))} tris");
-            built++;
+            finally { Object.DestroyImmediate(scratch); }
         }
-        scratch.Clear();
         report = sb.ToString();
         return built;
     }
@@ -345,11 +364,14 @@ public static class SpringQinglongOptimization
         internal Vector3[] Positions;
         internal Vector3[] Normals;
         internal Vector4[] Tangents;
-        internal Vector2[] Uv0;
-        internal Vector2[] Uv1;
+        internal readonly Vector4[][] Uvs = new Vector4[UvChannels][];
+        internal readonly int[] UvDims = new int[UvChannels];
         internal Color[] Colors;
         internal int[][] Indices;
+        internal Bounds Bounds;
     }
+
+    const int UvChannels = 4;
 
     // Чтение вершин без изменения импорта: в редакторе AcquireReadOnlyMeshData работает и с нечитаемыми мешами.
     static void Read(Mesh mesh, out MeshData data)
@@ -357,7 +379,7 @@ public static class SpringQinglongOptimization
         using var array = Mesh.AcquireReadOnlyMeshData(mesh);
         var md = array[0];
         int n = md.vertexCount;
-        data = new MeshData { Indices = new int[md.subMeshCount][] };
+        data = new MeshData { Indices = new int[md.subMeshCount][], Bounds = mesh.bounds };
         using (var v = new Unity.Collections.NativeArray<Vector3>(n, Unity.Collections.Allocator.Temp))
         {
             md.GetVertices(v); data.Positions = v.ToArray();
@@ -366,11 +388,15 @@ public static class SpringQinglongOptimization
         if (md.HasVertexAttribute(VertexAttribute.Tangent))
             using (var t = new Unity.Collections.NativeArray<Vector4>(n, Unity.Collections.Allocator.Temp))
             { md.GetTangents(t); data.Tangents = t.ToArray(); }
-        using (var uv = new Unity.Collections.NativeArray<Vector2>(n, Unity.Collections.Allocator.Temp))
-        {
-            if (md.HasVertexAttribute(VertexAttribute.TexCoord0)) { md.GetUVs(0, uv); data.Uv0 = uv.ToArray(); }
-            if (md.HasVertexAttribute(VertexAttribute.TexCoord1)) { md.GetUVs(1, uv); data.Uv1 = uv.ToArray(); }
-        }
+        using (var uv = new Unity.Collections.NativeArray<Vector4>(n, Unity.Collections.Allocator.Temp))
+            for (int ch = 0; ch < UvChannels; ch++)
+            {
+                var attribute = VertexAttribute.TexCoord0 + ch;
+                if (!md.HasVertexAttribute(attribute)) continue;
+                md.GetUVs(ch, uv);
+                data.Uvs[ch] = uv.ToArray();
+                data.UvDims[ch] = md.GetVertexAttributeDimension(attribute);
+            }
         if (md.HasVertexAttribute(VertexAttribute.Color))
             using (var c = new Unity.Collections.NativeArray<Color>(n, Unity.Collections.Allocator.Temp))
             { md.GetColors(c); data.Colors = c.ToArray(); }
@@ -383,6 +409,16 @@ public static class SpringQinglongOptimization
         }
     }
 
+    static void SetUv(Mesh target, int channel, int dims, IList<Vector4> values)
+    {
+        switch (dims)
+        {
+            case 2: target.SetUVs(channel, values.Select(v => new Vector2(v.x, v.y)).ToArray()); break;
+            case 3: target.SetUVs(channel, values.Select(v => new Vector3(v.x, v.y, v.z)).ToArray()); break;
+            default: target.SetUVs(channel, values.ToArray()); break;
+        }
+    }
+
     static void Fill(Mesh target, MeshData data, int[][] indices)
     {
         target.Clear();
@@ -390,12 +426,57 @@ public static class SpringQinglongOptimization
         target.vertices = data.Positions;
         if (data.Normals != null) target.normals = data.Normals;
         if (data.Tangents != null) target.tangents = data.Tangents;
-        if (data.Uv0 != null) target.uv = data.Uv0;
-        if (data.Uv1 != null) target.uv2 = data.Uv1;
+        for (int ch = 0; ch < UvChannels; ch++)
+            if (data.Uvs[ch] != null) SetUv(target, ch, data.UvDims[ch], data.Uvs[ch]);
         if (data.Colors != null) target.colors = data.Colors;
         target.subMeshCount = indices.Length;
         for (int s = 0; s < indices.Length; s++) target.SetIndices(indices[s], MeshTopology.Triangles, s, false);
         target.RecalculateBounds();
+    }
+
+    // LOD-меш инстанса: все сабмеши исходника с индексами уровня, только используемые вершины, исходное
+    // локальное пространство и исходные bounds (иначе LOD-переход сдвинул бы отсечение).
+    static MeshData Compact(MeshData data, int[][] levelIndices, out int[][] remapped)
+    {
+        var map = new int[data.Positions.Length];
+        Array.Fill(map, -1);
+        var order = new List<int>();
+        remapped = new int[levelIndices.Length][];
+        for (int s = 0; s < levelIndices.Length; s++)
+        {
+            var src = levelIndices[s];
+            var dst = remapped[s] = new int[src.Length];
+            for (int k = 0; k < src.Length; k++)
+            {
+                int i = src[k];
+                if (map[i] < 0) { map[i] = order.Count; order.Add(i); }
+                dst[k] = map[i];
+            }
+        }
+        T[] Pick<T>(T[] values) => values == null ? null : order.Select(i => values[i]).ToArray();
+        var result = new MeshData
+        {
+            Positions = Pick(data.Positions), Normals = Pick(data.Normals), Tangents = Pick(data.Tangents),
+            Colors = Pick(data.Colors), Bounds = data.Bounds
+        };
+        for (int ch = 0; ch < UvChannels; ch++) { result.Uvs[ch] = Pick(data.Uvs[ch]); result.UvDims[ch] = data.UvDims[ch]; }
+        return result;
+    }
+
+    static Mesh SaveLodMesh(string path, string name, MeshData data, int[][] levelIndices, HashSet<string> written)
+    {
+        var compact = Compact(data, levelIndices, out var remapped);
+        var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+        bool created = !mesh;
+        if (created) mesh = new Mesh();
+        Fill(mesh, compact, remapped);
+        mesh.name = name;
+        mesh.bounds = data.Bounds;
+        mesh.UploadMeshData(false);
+        if (created) AssetDatabase.CreateAsset(mesh, path);
+        else EditorUtility.SetDirty(mesh);
+        written.Add(path);
+        return mesh;
     }
 
     // ------------------------------------------------------------------ batches
@@ -405,11 +486,11 @@ public static class SpringQinglongOptimization
         readonly List<Vector3> positions = new();
         readonly List<Vector3> normals = new();
         readonly List<Vector4> tangents = new();
-        readonly List<Vector2> uv0 = new();
-        readonly List<Vector2> uv1 = new();
+        readonly List<Vector4>[] uvs = Enumerable.Range(0, UvChannels).Select(_ => new List<Vector4>()).ToArray();
+        readonly int[] uvDims = new int[UvChannels];
         readonly List<Color> colors = new();
         readonly List<int> indices = new();
-        bool hasUv1, hasColors;
+        bool hasColors;
         internal int Triangles => indices.Count / 3;
 
         internal void Add(MeshData data, int[] source, Matrix4x4 matrix)
@@ -418,8 +499,8 @@ public static class SpringQinglongOptimization
             var normalMatrix = matrix.inverse.transpose;
             bool flip = matrix.determinant < 0f;
             float sign = flip ? -1f : 1f;
-            hasUv1 |= data.Uv1 != null;
             hasColors |= data.Colors != null;
+            for (int ch = 0; ch < UvChannels; ch++) uvDims[ch] = Mathf.Max(uvDims[ch], data.UvDims[ch]);
             int Remap(int i)
             {
                 if (map.TryGetValue(i, out int j)) return j;
@@ -434,8 +515,7 @@ public static class SpringQinglongOptimization
                     tangents.Add(new Vector4(d.x, d.y, d.z, t.w * sign));
                 }
                 else tangents.Add(new Vector4(1, 0, 0, 1));
-                uv0.Add(data.Uv0 != null ? data.Uv0[i] : Vector2.zero);
-                uv1.Add(data.Uv1 != null ? data.Uv1[i] : Vector2.zero);
+                for (int ch = 0; ch < UvChannels; ch++) uvs[ch].Add(data.Uvs[ch] != null ? data.Uvs[ch][i] : Vector4.zero);
                 colors.Add(data.Colors != null ? data.Colors[i] : Color.white);
                 return j;
             }
@@ -455,15 +535,15 @@ public static class SpringQinglongOptimization
             target.SetVertices(positions);
             target.SetNormals(normals);
             target.SetTangents(tangents);
-            target.SetUVs(0, uv0);
-            if (hasUv1) target.SetUVs(1, uv1);
+            for (int ch = 0; ch < UvChannels; ch++)
+                if (uvDims[ch] > 0) SetUv(target, ch, uvDims[ch], uvs[ch]);
             if (hasColors) target.SetColors(colors);
             target.SetIndices(indices, MeshTopology.Triangles, 0, true);
             target.RecalculateBounds();
         }
     }
 
-    static Mesh SaveMesh(string name, Builder builder)
+    static Mesh SaveMesh(string name, Builder builder, HashSet<string> written)
     {
         string path = $"{Folder}/{name}.asset";
         var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
@@ -472,6 +552,7 @@ public static class SpringQinglongOptimization
         builder.WriteTo(mesh, name);
         if (created) AssetDatabase.CreateAsset(mesh, path);
         else EditorUtility.SetDirty(mesh);
+        written.Add(path);
         return mesh;
     }
 
@@ -493,9 +574,173 @@ public static class SpringQinglongOptimization
         return t;
     }
 
+    readonly struct InstanceKey : IEquatable<InstanceKey>
+    {
+        internal readonly Mesh Mesh;
+        internal readonly int Submesh;
+        internal readonly GroupKey Group; // чанк в ключе группы обнулён
+
+        internal InstanceKey(Mesh mesh, int submesh, GroupKey group)
+        {
+            Mesh = mesh;
+            Submesh = submesh;
+            Group = group;
+        }
+
+        public bool Equals(InstanceKey o) => Mesh == o.Mesh && Submesh == o.Submesh && Group.Equals(o.Group);
+        public override bool Equals(object obj) => obj is InstanceKey o && Equals(o);
+        public override int GetHashCode() => HashCode.Combine(Mesh, Submesh, Group);
+    }
+
+    static string MeshKey(Mesh mesh)
+    {
+        if (AssetDatabase.TryGetGUIDAndLocalFileIdentifier(mesh, out string guid, out long local))
+            return $"{Sanitize(mesh.name)}_{guid.Substring(0, 8)}_{local & 0xFFFFFFFF:x8}";
+        return Sanitize(mesh.name);
+    }
+
+    // Теневой прокси: только позиции (проходу ShadowCaster у HDRP/Lit больше ничего не нужно), вершины
+    // сварены по совпадающим позициям — швы UV для глубины не важны.
+    sealed class ShadowBuilder
+    {
+        readonly List<Vector3> positions = new();
+        readonly Dictionary<Vector3, int> welded = new();
+        readonly List<int> indices = new();
+        internal int Triangles => indices.Count / 3;
+
+        internal void Add(MeshData data, int[] source, Matrix4x4 matrix)
+        {
+            bool flip = matrix.determinant < 0f;
+            var map = new Dictionary<int, int>();
+            int Remap(int i)
+            {
+                if (map.TryGetValue(i, out int j)) return j;
+                Vector3 p = matrix.MultiplyPoint3x4(data.Positions[i]);
+                if (!welded.TryGetValue(p, out j)) { j = positions.Count; positions.Add(p); welded[p] = j; }
+                map[i] = j;
+                return j;
+            }
+            for (int k = 0; k + 2 < source.Length; k += 3)
+            {
+                int a = Remap(source[k]), b = Remap(source[k + 1]), c = Remap(source[k + 2]);
+                if (a == b || b == c || a == c) continue;
+                if (flip) { indices.Add(a); indices.Add(c); indices.Add(b); }
+                else { indices.Add(a); indices.Add(b); indices.Add(c); }
+            }
+        }
+
+        internal void WriteTo(Mesh target, string name)
+        {
+            target.Clear();
+            target.name = name;
+            target.indexFormat = positions.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            target.SetVertices(positions);
+            target.SetIndices(indices, MeshTopology.Triangles, 0, true);
+            target.RecalculateBounds();
+        }
+    }
+
+    static Material ShadowMaterial(HashSet<string> written)
+    {
+        var material = AssetDatabase.LoadAssetAtPath<Material>(ShadowMaterialPath);
+        if (!material)
+        {
+            material = new Material(Shader.Find("HDRP/Lit")) { name = Path.GetFileNameWithoutExtension(ShadowMaterialPath) };
+            AssetDatabase.CreateAsset(material, ShadowMaterialPath);
+        }
+        written.Add(ShadowMaterialPath);
+        return material;
+    }
+
+    // Тени инстансированных скал: объединённые по чанкам ShadowCastingMode.ShadowsOnly-меши уровней LOD1/LOD2
+    // с одним материалом (SRP Batcher, один SetPass). HDRP отсекает их по каскадам почанково.
+    static void BuildShadowProxies(PlanData plan, Transform batches, Func<Mesh, MeshData> data,
+        HashSet<string> usedChunks, HashSet<string> written, StringBuilder sb)
+    {
+        EnsureFolder(ShadowsFolder);
+        var material = ShadowMaterial(written);
+        var cells = new SortedDictionary<string, (Vector2Int cell, int layer, uint renderingLayers, List<Part> parts)>(StringComparer.Ordinal);
+        foreach (var group in plan.Groups.Where(g => g.Kind == Kind.Solid && g.Key.Shadows == ShadowCastingMode.On))
+            foreach (var part in group.Parts)
+            {
+                Vector3 c = part.Renderer.bounds.center;
+                var cell = new Vector2Int(Mathf.FloorToInt(c.x / ShadowChunkSize), Mathf.FloorToInt(c.z / ShadowChunkSize));
+                string name = $"Shadow_{cell.x}_{cell.y}_{group.Key.Layer}_{group.Key.RenderingLayers}";
+                if (!cells.TryGetValue(name, out var entry))
+                    cells[name] = entry = (cell, group.Key.Layer, group.Key.RenderingLayers, new List<Part>());
+                entry.parts.Add(part);
+            }
+
+        long[] tris = new long[3];
+        foreach (var pair in cells)
+        {
+            var (cell, layer, renderingLayers, parts) = pair.Value;
+            parts.Sort((a, b) => string.CompareOrdinal(PathOf(a.Renderer.transform) + a.Submesh, PathOf(b.Renderer.transform) + b.Submesh));
+            Vector3 origin = new((cell.x + 0.5f) * ShadowChunkSize, 0f, (cell.y + 0.5f) * ShadowChunkSize);
+            var toChunk = Matrix4x4.Translate(-origin);
+            var chunk = Child(batches, pair.Key);
+            usedChunks.Add(pair.Key);
+            chunk.SetPositionAndRotation(origin, Quaternion.identity);
+            chunk.localScale = Vector3.one;
+            chunk.gameObject.layer = layer;
+            chunk.gameObject.SetActive(true);
+
+            var renderers = new Renderer[2];
+            for (int l = 1; l <= 2; l++)
+            {
+                var builder = new ShadowBuilder();
+                foreach (var part in parts)
+                    builder.Add(data(part.Mesh), plan.Lods[part.Mesh][part.Submesh][l], toChunk * part.Matrix);
+                tris[l] += builder.Triangles;
+                string meshName = $"{pair.Key}_LOD{l}";
+                string path = $"{ShadowsFolder}/{meshName}.asset";
+                var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+                bool created = !mesh;
+                if (created) mesh = new Mesh();
+                builder.WriteTo(mesh, meshName);
+                if (created) AssetDatabase.CreateAsset(mesh, path);
+                else EditorUtility.SetDirty(mesh);
+                written.Add(path);
+
+                var node = Child(chunk, meshName);
+                node.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                node.localScale = Vector3.one;
+                node.gameObject.layer = layer;
+                var filter = node.GetComponent<MeshFilter>();
+                if (!filter) filter = node.gameObject.AddComponent<MeshFilter>();
+                filter.sharedMesh = mesh;
+                var renderer = node.GetComponent<MeshRenderer>();
+                if (!renderer) renderer = node.gameObject.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                renderer.receiveShadows = false;
+                renderer.lightProbeUsage = LightProbeUsage.Off;
+                renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                renderer.renderingLayerMask = renderingLayers;
+                renderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+                renderer.allowOcclusionWhenDynamic = false;
+                GameObjectUtility.SetStaticEditorFlags(node.gameObject, 0);
+                renderers[l - 1] = renderer;
+            }
+
+            var lodGroup = chunk.GetComponent<LODGroup>();
+            if (!lodGroup) lodGroup = chunk.gameObject.AddComponent<LODGroup>();
+            lodGroup.fadeMode = LODFadeMode.None;
+            // Дальнюю ступень не отсекаем: тень обрезает сама дистанция теней HDRP.
+            lodGroup.SetLODs(new[]
+            {
+                new LOD(ShadowLod1Height, new[] { renderers[0] }),
+                new LOD(0.0001f, new[] { renderers[1] })
+            });
+            lodGroup.RecalculateBounds();
+        }
+        sb.AppendLine($"Shadow proxies: {cells.Count} chunks of {ShadowChunkSize} m, LOD1 {tris[1]:N0} / LOD2 {tris[2]:N0} tris, one material.");
+    }
+
     static string Build(Scene scene, PlanData plan)
     {
         EnsureFolder(Folder);
+        EnsureFolder(InstancedFolder);
         var layer = Layer(scene);
         Transform root;
         if (layer) root = layer.transform;
@@ -519,89 +764,182 @@ public static class SpringQinglongOptimization
             return d;
         }
 
-        var used = new HashSet<string>();
-        long[] before = new long[3], after = new long[3];
-        int shadowRenderers = 0;
+        var written = new HashSet<string>();
+        var usedChunks = new HashSet<string>();
+        var sb = new StringBuilder();
         AssetDatabase.StartAssetEditing();
+        SpringInstanceSet set;
         try
         {
-            foreach (var group in plan.Groups)
+            // 1. Скалы: GPU-инстансинг. LOD0 — исходный меш, LOD1/LOD2 — компактные меши уровней генератора.
+            var lodMeshes = new Dictionary<Mesh, Mesh[]>();
+            long lodTris0 = 0, lodTris1 = 0, lodTris2 = 0;
+            foreach (var mesh in plan.Lods.Keys.OrderBy(MeshKey, StringComparer.Ordinal))
+            {
+                var data = Data(mesh);
+                var levels = plan.Lods[mesh];
+                var chain = new Mesh[3];
+                chain[0] = mesh;
+                int previous = data.Indices.Sum(i => i.Length);
+                lodTris0 += previous / 3;
+                for (int l = 1; l < 3; l++)
+                {
+                    var indices = levels.Select(s => s[l]).ToArray();
+                    int count = indices.Sum(i => i.Length);
+                    // Генератор не смог упростить дальше — повторно используем предыдущий уровень, без копии.
+                    if (count >= previous) { chain[l] = chain[l - 1]; }
+                    else
+                    {
+                        string name = $"{MeshKey(mesh)}_LOD{l}";
+                        chain[l] = SaveLodMesh($"{InstancedFolder}/{name}.asset", name, data, indices, written);
+                        previous = count;
+                    }
+                    if (l == 1) lodTris1 += previous / 3; else lodTris2 += previous / 3;
+                }
+                lodMeshes[mesh] = chain;
+            }
+
+            var instanceGroups = new Dictionary<InstanceKey, List<Part>>();
+            foreach (var group in plan.Groups.Where(g => g.Kind == Kind.Solid))
+            {
+                var key = group.Key.WithoutChunk();
+                foreach (var part in group.Parts)
+                {
+                    var k = new InstanceKey(part.Mesh, part.Submesh, key);
+                    if (!instanceGroups.TryGetValue(k, out var list)) instanceGroups[k] = list = new List<Part>();
+                    list.Add(part);
+                }
+            }
+
+            var batchList = new List<SpringInstanceSet.Batch>();
+            foreach (var pair in instanceGroups)
+            {
+                var k = pair.Key;
+                var parts = pair.Value.OrderBy(p => PathOf(p.Renderer.transform), StringComparer.Ordinal).ToList();
+                var bounds = parts.Select(p => p.Renderer.bounds).ToArray();
+                var total = bounds[0];
+                foreach (var b in bounds) total.Encapsulate(b);
+                string material = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(k.Group.Material));
+                batchList.Add(new SpringInstanceSet.Batch
+                {
+                    name = $"{MeshKey(k.Mesh)}_s{k.Submesh}_{Sanitize(k.Group.Material.name)}_{(material.Length >= 8 ? material.Substring(0, 8) : "x")}" +
+                           $"_{(int)k.Group.Shadows}{(k.Group.Receive ? "r" : "n")}{k.Group.Layer}",
+                    lods = lodMeshes[k.Mesh],
+                    submesh = k.Submesh,
+                    material = k.Group.Material,
+                    shadows = k.Group.Shadows,
+                    shadowProxy = k.Group.Shadows == ShadowCastingMode.On,
+                    receiveShadows = k.Group.Receive,
+                    layer = k.Group.Layer,
+                    renderingLayers = k.Group.RenderingLayers,
+                    lightProbes = k.Group.Probes,
+                    reflectionProbes = k.Group.Reflections,
+                    instances = parts.Select(p => p.Matrix).ToArray(),
+                    bounds = bounds,
+                    sizes = bounds.Select(b => Mathf.Max(b.extents.x, Mathf.Max(b.extents.y, b.extents.z))).ToArray(),
+                    total = total
+                });
+            }
+            batchList.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+
+            set = AssetDatabase.LoadAssetAtPath<SpringInstanceSet>(InstanceSetPath);
+            if (!set)
+            {
+                set = ScriptableObject.CreateInstance<SpringInstanceSet>();
+                set.name = Path.GetFileNameWithoutExtension(InstanceSetPath);
+                AssetDatabase.CreateAsset(set, InstanceSetPath);
+            }
+            set.batches = batchList.ToArray();
+            set.sourceRenderers = plan.Groups.Where(g => g.Kind == Kind.Solid).SelectMany(g => g.Parts).Select(p => p.Renderer).Distinct().Count();
+            EditorUtility.SetDirty(set);
+            written.Add(InstanceSetPath);
+
+            int instanceCount = batchList.Sum(b => b.instances.Length);
+            sb.AppendLine($"Instanced rocks: {set.sourceRenderers} renderers → {batchList.Count} instance batches " +
+                          $"({instanceCount} submesh instances, {plan.Lods.Count} unique meshes).");
+            sb.AppendLine($"Unique mesh triangles LOD0 {lodTris0:N0} / LOD1 {lodTris1:N0} / LOD2 {lodTris2:N0}.");
+
+            // 2. Плющ и орхидеи: объединённые чанки без децимации, одна ступень LODGroup с отсечением по размеру.
+            long foliageTris = 0;
+            int foliageGroups = 0;
+            foreach (var group in plan.Groups.Where(g => g.Kind == Kind.Foliage))
             {
                 Vector3 origin = new((group.Key.Chunk.x + 0.5f) * ChunkSize, 0f, (group.Key.Chunk.y + 0.5f) * ChunkSize);
                 var toChunk = Matrix4x4.Translate(-origin);
                 var chunk = Child(batches, group.Name);
-                used.Add(group.Name);
+                usedChunks.Add(group.Name);
                 chunk.SetPositionAndRotation(origin, Quaternion.identity);
                 chunk.localScale = Vector3.one;
                 chunk.gameObject.layer = group.Key.Layer;
                 chunk.gameObject.SetActive(true);
 
-                int levels = group.Kind == Kind.Solid ? 3 : 1;
-                var renderers = new Renderer[levels];
-                for (int l = 0; l < levels; l++)
-                {
-                    var builder = new Builder();
-                    foreach (var part in group.Parts)
-                    {
-                        var data = Data(part.Mesh);
-                        int[] source = l == 0 ? data.Indices[part.Submesh] : plan.Lods[part.Mesh][part.Submesh][l];
-                        builder.Add(data, source, toChunk * part.Matrix);
-                        if (l == 0) before[0] += data.Indices[part.Submesh].Length / 3;
-                    }
-                    after[l] += builder.Triangles;
-                    string meshName = $"{group.Name}_LOD{l}";
-                    var mesh = SaveMesh(meshName, builder);
-                    var node = Child(chunk, meshName);
-                    node.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-                    node.localScale = Vector3.one;
-                    node.gameObject.layer = group.Key.Layer;
-                    var filter = node.GetComponent<MeshFilter>();
-                    if (!filter) filter = node.gameObject.AddComponent<MeshFilter>();
-                    filter.sharedMesh = mesh;
-                    var renderer = node.GetComponent<MeshRenderer>();
-                    if (!renderer) renderer = node.gameObject.AddComponent<MeshRenderer>();
-                    renderer.sharedMaterial = group.Key.Material;
-                    // Тень дают LOD0 и LOD1; LOD2 стоит дальше дистанции теней, его тень не нужна.
-                    renderer.shadowCastingMode = l < 2 ? group.Key.Shadows : ShadowCastingMode.Off;
-                    if (renderer.shadowCastingMode != ShadowCastingMode.Off) shadowRenderers++;
-                    renderer.receiveShadows = group.Key.Receive;
-                    renderer.lightProbeUsage = group.Key.Probes;
-                    renderer.reflectionProbeUsage = group.Key.Reflections;
-                    renderer.renderingLayerMask = group.Key.RenderingLayers;
-                    renderer.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;
-                    // Батчи уже объединены: без BatchingStatic (иначе статический батчинг продублирует память)
-                    // и без ContributeGI (лайтмапы не запечены). Участвуют в окклюзии.
-                    GameObjectUtility.SetStaticEditorFlags(node.gameObject,
-                        StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
-                    renderers[l] = renderer;
-                }
+                var builder = new Builder();
+                foreach (var part in group.Parts)
+                    builder.Add(Data(part.Mesh), Data(part.Mesh).Indices[part.Submesh], toChunk * part.Matrix);
+                foliageTris += builder.Triangles;
+                string meshName = $"{group.Name}_LOD0";
+                var mesh = SaveMesh(meshName, builder, written);
+                var node = Child(chunk, meshName);
+                node.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                node.localScale = Vector3.one;
+                node.gameObject.layer = group.Key.Layer;
+                var filter = node.GetComponent<MeshFilter>();
+                if (!filter) filter = node.gameObject.AddComponent<MeshFilter>();
+                filter.sharedMesh = mesh;
+                var renderer = node.GetComponent<MeshRenderer>();
+                if (!renderer) renderer = node.gameObject.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = group.Key.Material;
+                renderer.shadowCastingMode = group.Key.Shadows;
+                renderer.receiveShadows = group.Key.Receive;
+                renderer.lightProbeUsage = group.Key.Probes;
+                renderer.reflectionProbeUsage = group.Key.Reflections;
+                renderer.renderingLayerMask = group.Key.RenderingLayers;
+                renderer.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;
+                // Меши уже объединены: без BatchingStatic (продублировал бы память) и без ContributeGI (лайтмапов нет).
+                GameObjectUtility.SetStaticEditorFlags(node.gameObject,
+                    StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
 
                 var lodGroup = chunk.GetComponent<LODGroup>();
                 if (!lodGroup) lodGroup = chunk.gameObject.AddComponent<LODGroup>();
                 lodGroup.fadeMode = LODFadeMode.None;
-                lodGroup.SetLODs(group.Kind == Kind.Solid
-                    ? new[] { new LOD(LodHeights[0], new[] { renderers[0] }), new LOD(LodHeights[1], new[] { renderers[1] }),
-                              new LOD(LodHeights[2], new[] { renderers[2] }) }
-                    : new[] { new LOD(FoliageCullHeight, new[] { renderers[0] }) });
+                lodGroup.SetLODs(new[] { new LOD(FoliageCullHeight, new Renderer[] { renderer }) });
                 lodGroup.RecalculateBounds();
+                foliageGroups++;
             }
+            sb.AppendLine($"Foliage chunks: {foliageGroups} ({foliageTris:N0} tris, one LOD culled below {FoliageCullHeight:P0} of screen).");
+
+            BuildShadowProxies(plan, batches, Data, usedChunks, written, sb);
         }
         finally { AssetDatabase.StopAssetEditing(); }
+
+        // Свои устаревшие объекты и ассеты (прошлые схемы сборки) убираются, чтобы повтор не плодил их.
+        // Исходные объекты сцены сюда не попадают: только дети Batches и файлы в Generated.
+        int staleObjects = 0;
+        foreach (var chunk in batches.Cast<Transform>().ToArray())
+            if (!usedChunks.Contains(chunk.name)) { Undo.DestroyObjectImmediate(chunk.gameObject); staleObjects++; }
+        int staleAssets = 0;
+        foreach (string guid in AssetDatabase.FindAssets("", new[] { Folder }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (AssetDatabase.IsValidFolder(path) || written.Contains(path)) continue;
+            if (AssetDatabase.DeleteAsset(path)) staleAssets++;
+        }
         AssetDatabase.SaveAssets();
 
-        int obsolete = 0;
-        foreach (Transform chunk in batches)
-            if (!used.Contains(chunk.name) && chunk.gameObject.activeSelf) { chunk.gameObject.SetActive(false); obsolete++; }
-
         batches.gameObject.SetActive(true);
-        layer.Configure(plan.Sources.Cast<Renderer>().ToArray(), batches.gameObject);
+        var solidSources = plan.Groups.Where(g => g.Kind == Kind.Solid).SelectMany(g => g.Parts).Select(p => (Renderer)p.Renderer).Distinct();
+        var foliageSources = plan.Groups.Where(g => g.Kind == Kind.Foliage).SelectMany(g => g.Parts).Select(p => (Renderer)p.Renderer).Distinct();
+        // Рендерер с альфа- и сплошным сабмешами заменён обоими путями; прятать его можно, только если готовы оба.
+        var mixed = new HashSet<Renderer>(solidSources.Intersect(foliageSources));
+        layer.Configure(solidSources.Where(r => !mixed.Contains(r)).OrderBy(r => PathOf(r.transform), StringComparer.Ordinal).ToArray(),
+            foliageSources.OrderBy(r => PathOf(r.transform), StringComparer.Ordinal).ToArray(), batches.gameObject, set);
         layer.enabled = true;
         EditorUtility.SetDirty(layer);
 
         int sourceShadows = plan.Sources.Count(r => r.shadowCastingMode != ShadowCastingMode.Off);
-        return $"Sources: {plan.Sources.Count} renderers ({sourceShadows} shadow casters), {before[0]:N0} tris.\n" +
-               $"Batches: {plan.Groups.Count} chunk groups, {plan.Groups.Count(g => g.Kind == Kind.Solid) * 3 + plan.Groups.Count(g => g.Kind == Kind.Foliage)} renderers " +
-               $"({shadowRenderers} may cast shadows; one LOD active per chunk).\n" +
-               $"Triangles LOD0 {after[0]:N0} / LOD1 {after[1]:N0} / LOD2 {after[2]:N0}. Obsolete chunks deactivated: {obsolete}.";
+        sb.Insert(0, $"Sources: {plan.Sources.Count} renderers ({sourceShadows} shadow casters).\n");
+        sb.AppendLine($"Stale generated objects removed: {staleObjects}; stale generated assets removed: {staleAssets}; " +
+                      $"renderers with mixed solid/alpha submeshes: {mixed.Count}.");
+        return sb.ToString();
     }
 }

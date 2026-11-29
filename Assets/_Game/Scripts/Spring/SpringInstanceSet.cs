@@ -17,6 +17,8 @@ namespace TanShadow.Spring
             public int submesh;
             public Material material;
             public ShadowCastingMode shadows;
+            [Tooltip("Тень рисуют объединённые теневые прокси в batches, сами инстансы тень не отбрасывают")]
+            public bool shadowProxy;
             public bool receiveShadows = true;
             public int layer;
             public uint renderingLayers = 1;
